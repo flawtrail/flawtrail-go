@@ -45,16 +45,16 @@ jobs:
           done
 
   test:
-    name: Tests (${{ matrix.name }})
+    name: Tests (${{ matrix.runner }}, Go ${{ matrix.go }})
     strategy:
       fail-fast: false
       matrix:
+        # GitHub can take long to find a Mac, so a release doesn't wait for one: main has tried it.
+        runner: ${{ fromJSON(github.ref_type == 'tag' && '["ubuntu-24.04", "windows-2025"]' || '["ubuntu-24.04", "windows-2025", "macos-15"]') }}
+        go: [local]
         include:
-          - { name: Linux, runner: ubuntu-24.04, flags: -race }
-          - { name: Windows, runner: windows-2025 }
-          - { name: macOS, runner: macos-15, flags: -race }
           # The oldest Go that go.mod promises.
-          - { name: Linux with an older Go, runner: ubuntu-24.04, toolchain: go1.26.0 }
+          - { runner: ubuntu-24.04, go: go1.26.0 }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     steps:
@@ -62,13 +62,13 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: { go-version-file: go.mod }
-      - run: go version && go test ${{ matrix.flags }} ./...
+      - run: go version && go test ${{ runner.os != 'Windows' && matrix.go == 'local' && '-race' || '' }} ./...
         shell: bash
         env:
-          GOTOOLCHAIN: ${{ matrix.toolchain || 'local' }}
-      # In this job, because a Mac of GitHub can take long to get.
+          GOTOOLCHAIN: ${{ matrix.go }}
+      # In this job, so that one Mac is enough.
       - name: Install it from the file for PyPI
-        if: ${{ !matrix.toolchain }}
+        if: matrix.go == 'local'
         shell: bash
         run: |
           go run ./internal/release

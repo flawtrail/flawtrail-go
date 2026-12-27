@@ -53,7 +53,8 @@ tool hides the same. Change them there first.
 
 1. Set `Version` in `flawtrail.go`, and give the changes a heading with that version in
    `CHANGELOG.md`.
-2. Push a tag, such as `v0.1.0`. The workflow *Release* runs the checks, builds the files on two
+2. Wait until the checks on `main` are green: only they try a Mac. Then push a tag, such as
+   `v0.1.0`. The workflow *Release* runs the checks, builds the files on two
    systems, compares them, says where they were built, and makes a draft of the release. The tool
    also goes to PyPI, as `flawtrail-cli`. A version there can't be changed or sent again.
 3. Read the draft and publish it.
