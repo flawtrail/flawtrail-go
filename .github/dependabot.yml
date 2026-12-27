@@ -1,0 +1,16 @@
+# Security fixes come at once. The rest comes together once a week, after new
+# versions have been out for a few days.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 5 }
+    groups:
+      modules: { patterns: ["*"] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 5 }
+    groups:
+      actions: { patterns: ["*"] }

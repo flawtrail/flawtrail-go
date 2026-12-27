@@ -1,0 +1,79 @@
+# What every change has to pass. Nothing here has secrets or can write to the repository,
+# so it is safe for pull requests from anyone.
+name: Check
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # Holes are found in what is already here too.
+  schedule:
+    - cron: "17 5 * * 1"
+  # Before a release (release.yml).
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  code:
+    name: Format, lint and dependencies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: { go-version-file: go.mod }
+      - name: gofmt
+        run: test -z "$(gofmt -l . | tee /dev/stderr)"
+      - run: go mod tidy -diff
+      - run: go mod verify
+      - run: |
+          go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+      # Much of the tool differs from system to system.
+      - name: Each system
+        run: |
+          for system in linux windows darwin; do
+            echo "== $system"
+            GOOS=$system go vet ./...
+            GOOS=$system staticcheck ./...
+            GOOS=$system govulncheck ./...
+          done
+
+  test:
+    name: Tests (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, runner: ubuntu-24.04, flags: -race }
+          - { name: Windows, runner: windows-2025 }
+          - { name: macOS, runner: macos-15, flags: -race }
+          # The oldest Go that go.mod promises.
+          - { name: Linux with an older Go, runner: ubuntu-24.04, toolchain: go1.26.0 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: { go-version-file: go.mod }
+      - run: go version && go test ${{ matrix.flags }} ./...
+        shell: bash
+        env:
+          GOTOOLCHAIN: ${{ matrix.toolchain || 'local' }}
+
+  build:
+    name: The files of a release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: { go-version-file: go.mod }
+      - run: go run ./internal/release

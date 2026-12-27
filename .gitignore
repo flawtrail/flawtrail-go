@@ -1,0 +1,8 @@
+/dist/
+/flawtrail
+*.exe
+*.test
+*.out
+# Which engagement a folder belongs to.
+.flawtrail
+.env
