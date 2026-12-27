@@ -25,7 +25,7 @@ func TestToolchain(t *testing.T) {
 
 func TestArchivesAreTheSameEachTime(t *testing.T) {
 	files := []file{{"flawtrail", 0o755, []byte("tool")}, {"LICENSE", 0o644, []byte("MIT")}}
-	for name, pack := range map[string]func([]file) ([]byte, error){"tar": tarball, "zip": zipped} {
+	for name, pack := range map[string]func([]file) ([]byte, error){"tar": tarball, "zip": zipped, "plain zip": plainZip} {
 		a, err := pack(files)
 		if err != nil {
 			t.Fatal(name, err)

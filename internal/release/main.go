@@ -93,6 +93,10 @@ func release(tag string) error {
 		along = append(along, file{name, 0o644, b})
 	}
 	var sums strings.Builder
+	keep := func(name string, b []byte) error {
+		fmt.Fprintf(&sums, "%x  %s\n", sha256.Sum256(b), name)
+		return os.WriteFile(filepath.Join(dist, name), b, 0o644)
+	}
 	for _, s := range systems {
 		name := fmt.Sprintf("flawtrail_%s_%s_%s", flawtrail.Version, s.os, s.arch)
 		tool, pack, end := "flawtrail", tarball, ".tar.gz"
@@ -107,10 +111,16 @@ func release(tag string) error {
 		if err != nil {
 			return err
 		}
-		if err := os.WriteFile(filepath.Join(dist, name+end), archive, 0o644); err != nil {
+		if err := keep(name+end, archive); err != nil {
 			return err
 		}
-		fmt.Fprintf(&sums, "%x  %s\n", sha256.Sum256(archive), name+end)
+		name, archive, err = wheel(flawtrail.Version, s.os, s.arch, b, along[1].data, licences)
+		if err != nil {
+			return err
+		}
+		if err := keep(name, archive); err != nil {
+			return err
+		}
 	}
 	fmt.Print(sums.String())
 	if err := os.WriteFile(filepath.Join(dist, "notes.md"), []byte(notes), 0o644); err != nil {

@@ -1,6 +1,6 @@
 # Builds a version: push a tag such as v1.2.3 (CONTRIBUTING.md). Two systems build the same
-# files, and they have to be the same. It ends with a draft of the release, and nothing is
-# announced until someone publishes that.
+# files, and they have to be the same. It makes a draft of the release, for someone to read and
+# publish, and sends the tool to PyPI. PyPI trusts this workflow, so there is no key to keep.
 name: Release
 on:
   push:
@@ -62,3 +62,19 @@ jobs:
         run: |
           [[ "$TAG" == *-* ]] && pre=(--prerelease) || pre=()
           gh release create "$TAG" linux/*.zip linux/*.tar.gz linux/SHA256SUMS --draft --verify-tag --title "${TAG#v}" --notes-file linux/notes.md "${pre[@]}"
+
+  pypi:
+    name: PyPI
+    needs: draft
+    if: vars.PYPI_READY == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: { name: pypi, url: "https://pypi.org/project/flawtrail-cli/" }
+    permissions:
+      id-token: write # says to PyPI which workflow this is
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: linux, path: dist }
+      - run: mkdir wheels && mv dist/*.whl wheels/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with: { packages-dir: wheels/ }

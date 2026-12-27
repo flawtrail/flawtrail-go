@@ -54,7 +54,16 @@ tool hides the same. Change them there first.
 1. Set `Version` in `flawtrail.go`, and give the changes a heading with that version in
    `CHANGELOG.md`.
 2. Push a tag, such as `v0.1.0`. The workflow *Release* runs the checks, builds the files on two
-   systems, compares them, says where they were built, and makes a draft of the release.
+   systems, compares them, says where they were built, and makes a draft of the release. The tool
+   also goes to PyPI, as `flawtrail-cli`. A version there can't be changed or sent again.
 3. Read the draft and publish it.
 
-`go run ./internal/release` makes the same files on your computer, in `dist/`.
+`go run ./internal/release` makes the same files on your computer, in `dist/`. To try the one for
+PyPI: `pipx install flawtrail-cli --pip-args="--no-index --find-links dist"`.
+
+Before the first time, whoever owns the project does this once:
+
+1. On PyPI, under *Your projects, Publishing*, add a pending publisher: project `flawtrail-cli`,
+   owner `flawtrail`, repository `flawtrail-go`, workflow `release.yml`, environment `pypi`.
+2. On GitHub, make the environment `pypi`, and let only tags `v*` use it.
+3. Set the variable `PYPI_READY` to `true`. Until then a tag sends nothing to PyPI.

@@ -68,8 +68,15 @@ jobs:
           GOTOOLCHAIN: ${{ matrix.toolchain || 'local' }}
 
   build:
-    name: The files of a release
-    runs-on: ubuntu-24.04
+    name: The files of a release (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, runner: ubuntu-24.04 }
+          - { name: Windows, runner: windows-2025 }
+          - { name: macOS, runner: macos-15 }
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -77,3 +84,10 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: { go-version-file: go.mod }
       - run: go run ./internal/release
+      - name: Install it as people do
+        shell: bash
+        run: |
+          pipx install flawtrail-cli --pip-args="--no-index --find-links dist"
+          "$(pipx environment --value PIPX_BIN_DIR)/flawtrail" --version
+      - if: runner.os == 'Linux'
+        run: pipx run twine==6.2.0 check --strict dist/*.whl
