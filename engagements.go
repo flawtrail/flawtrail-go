@@ -22,6 +22,8 @@ type Engagement struct {
 	Systems []SystemRef `json:"systems"`
 	// AcceptsSubmissions is whether it takes findings, notes and log entries from you now.
 	AcceptsSubmissions bool `json:"acceptsSubmissions"`
+	// LockedAway is whether everything secret about it is encrypted. Only the list says so: the rest answers 423.
+	LockedAway bool `json:"lockedAway"`
 }
 
 // SystemRef names a system.
