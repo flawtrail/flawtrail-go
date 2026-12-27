@@ -27,20 +27,20 @@ flawtrail run -- nmap -sV app.example         # runs as always, and is in the ac
 flawtrail new finding.md                      # hands in a finding
 ```
 
-You need a Flawtrail that is newer than 0.1.0-beta.11. An administrator first allows it for
-everybody, under *Settings → Agents and tokens → Connected apps*.
+You need Flawtrail 0.1.0-beta.12 or newer. An administrator first allows it for everybody, under
+*Settings → Agents and tokens → Connected apps*.
 
 ## Install it
 
-Download the file for your system from the
-[releases](https://github.com/flawtrail/flawtrail-go/releases) and put `flawtrail` in a folder that
-is in your `PATH`. It is one file and needs nothing else. With Go you can also build it yourself:
+It is one file and needs nothing else. With [Go](https://go.dev/dl/) you build it yourself:
 
 ```sh
 go install github.com/flawtrail/flawtrail-go/cmd/flawtrail@latest
 ```
 
-To check a download, compare it with `SHA256SUMS`, and ask GitHub where it was built:
+From the first release on, there are files for Windows, macOS and Linux on the page
+[releases](https://github.com/flawtrail/flawtrail-go/releases). Put `flawtrail` in a folder that is
+in your `PATH`. To check a download, compare it with `SHA256SUMS`, and ask GitHub where it was built:
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS

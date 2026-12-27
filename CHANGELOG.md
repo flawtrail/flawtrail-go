@@ -6,8 +6,8 @@ from you, and says so here.
 
 ## 0.1.0
 
-The first version. It needs a Flawtrail with the activity log and signing in over the REST API:
-newer than 0.1.0-beta.11.
+The first version. It needs Flawtrail 0.1.0-beta.12 or newer, which has the activity log and
+signing in over the REST API.
 
 - **The command line tool `flawtrail`**, one file for Windows, macOS and Linux. Sign in with your
   browser, hand in findings, proof and scans, and read what is there.
