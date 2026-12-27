@@ -14,4 +14,5 @@ signing in over the REST API.
 - **`flawtrail run`** runs a command as if you had typed it, and writes it in the activity log,
   without its passwords and tokens. Without a network the entry waits on your computer.
 - **`flawtrail log at`** answers "was that you?".
+- **Install it** with `pipx install flawtrail-cli`, with uv or Go, or download the file.
 - **The library**, with all of the REST API, and signing in as a package of its own.

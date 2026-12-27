@@ -32,15 +32,17 @@ You need Flawtrail 0.1.0-beta.12 or newer. An administrator first allows it for 
 
 ## Install it
 
-It is one file and needs nothing else. With [Go](https://go.dev/dl/) you build it yourself:
+It is one file and needs nothing else. Take the way that suits you:
 
 ```sh
+pipx install flawtrail-cli
+uv tool install flawtrail-cli
 go install github.com/flawtrail/flawtrail-go/cmd/flawtrail@latest
 ```
 
-From the first release on, there are files for Windows, macOS and Linux on the page
-[releases](https://github.com/flawtrail/flawtrail-go/releases). Put `flawtrail` in a folder that is
-in your `PATH`. To check a download, compare it with `SHA256SUMS`, and ask GitHub where it was built:
+Or download the file for your system from the
+[releases](https://github.com/flawtrail/flawtrail-go/releases), and put `flawtrail` in a folder that
+is in your `PATH`. To check a download, compare it with `SHA256SUMS`, and ask GitHub where it was built:
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
