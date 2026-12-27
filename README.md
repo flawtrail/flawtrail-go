@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/banner-dark.png">
+  <img src=".github/banner-light.png" alt="Flawtrail for Go and the terminal, with a command that says whether you were working at a certain time">
+</picture>
+
 # Flawtrail for Go and the terminal
 
 [Flawtrail](https://github.com/flawtrail/flawtrail) is an open source platform for pentest
