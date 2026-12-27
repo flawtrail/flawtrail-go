@@ -220,7 +220,7 @@ type account struct {
 	Me          *flawtrail.Me          `json:"me"`
 	Engagements []flawtrail.Engagement `json:"engagements"`
 	Folder      *folder                `json:"folder"`
-	// EndsAt is always null: the server doesn't say.
+	// EndsAt is when the connection ends by itself. Null when it never does, and for a token.
 	EndsAt *time.Time `json:"endsAt"`
 	// Kept is how many entries of the activity log wait to be sent.
 	Kept int `json:"kept"`
@@ -231,7 +231,11 @@ func (a *app) account(s *session, me *flawtrail.Me, list []flawtrail.Engagement)
 	if list == nil {
 		list = []flawtrail.Engagement{}
 	}
-	return account{Server: s.name, Address: s.address, Me: me, Engagements: list, Folder: f, Kept: a.keptFor(s.address)}
+	out := account{Server: s.name, Address: s.address, Me: me, Engagements: list, Folder: f, Kept: a.keptFor(s.address)}
+	if me.Connection != nil {
+		out.EndsAt = me.Connection.EndsAt
+	}
+	return out
 }
 
 func (a *app) statusCommand() *cobra.Command {
@@ -260,7 +264,10 @@ func (a *app) statusCommand() *cobra.Command {
 				reaches := "the engagements that this agent is on"
 				if c := me.Connection; c != nil {
 					who = c.Person.Name + ", with " + c.App
-					ends = "on the day you chose when you pressed Allow. Flawtrail shows it under Your account, Connected apps"
+					ends = "when you end it, here or in Flawtrail under Your account, Connected apps"
+					if all.EndsAt != nil {
+						ends = moment(*all.EndsAt) + ", or when you end it"
+					}
 					reaches = "only what you chose when you pressed Allow"
 					if c.Everywhere {
 						reaches = "all engagements that you can write in"

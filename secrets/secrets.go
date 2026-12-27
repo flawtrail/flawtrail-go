@@ -18,7 +18,7 @@ const Mark = "…"
 const space = `\s\v\x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}`
 
 const (
-	names = `pass(?:word|wd|phrase)?|pwd|secret|client[_-]?secret|api[_-]?key|access[_-]?key(?:[_-]?id)?|secret[_-]?(?:access[_-]?)?key|private[_-]?key|(?:access|refresh|id|auth|bearer|session|csrf|api)[_-]?token|token|session(?:[_-]?id)?|jsessionid|phpsessid|passord`
+	names = `(?:pg|ssh)?pass(?:word|wd|phrase)?|pwd|secret|client[_-]?secret|api[_-]?key|access[_-]?key(?:[_-]?id)?|secret[_-]?(?:access[_-]?)?key|private[_-]?key|(?:access|refresh|id|auth|bearer|session|csrf|api)[_-]?token|token|session(?:[_-]?id)?|jsessionid|phpsessid|passord`
 	value = `[^\s"'&;,<>\\]{3,400}`
 )
 
@@ -91,6 +91,11 @@ var patterns = []pattern{
 	{what: "a password hash", help: "LM and NT hashes, 32:32 hexadecimal digits", re: compile(`(?i)(\b)([0-9a-f]{32}:[0-9a-f]{32})([^0-9a-f]|$)`)},
 	{what: "a password hash", help: "$krb5tgs$…, $2b$…, $6$… and other crypt hashes", re: compile(`(\$(?:krb5(?:tgs|asrep|pa)|2[aby]|6|5|1|y|argon2\w{0,2}|NT)\$)([\w$*./@+=:,-]{8,})`)},
 	{what: "a password hash", help: "-H and 32 hexadecimal digits", re: compile(`(?i)((?:^|\s)-H\s{0,5}["']?)(:?[0-9a-f]{32})([^0-9a-f]|$)`)},
+	// In quotes one can have spaces. A sentence in JSON is none.
+	{what: "a password", spaces: true, re: compile(`(?i)((?:^|\s)--?(?:[\w-]{1,30}-)?(?:pass(?:word|wd|phrase)?|pwd|secret|token|hashes)(?:=|\s{1,5})")([^"\r\n]{3,400})(")`)},
+	{what: "a password", spaces: true, re: compile(`(?i)((?:^|[^\w-]|_)(?:` + names + `)=")([^"\r\n]{3,400})(")`)},
+	{what: "a password", spaces: true, re: compile(`(?i)((?:^|\s)--?(?:[\w-]{1,30}-)?(?:pass(?:word|wd|phrase)?|pwd|secret|token|hashes)(?:=|\s{1,5})')([^'\r\n]{3,400})(')`)},
+	{what: "a password", spaces: true, re: compile(`(?i)((?:^|[^\w-]|_)(?:` + names + `)=')([^'\r\n]{3,400})(')`)},
 	{what: "a password", help: "--password, --passwd, --secret, --token, --api-key, --hashes and longer names that end so", re: compile(`(?i)((?:^|\s)--?(?:[\w-]{1,30}-)?(?:pass(?:word|wd|phrase)?|pwd|secret|token|api-?key|hashes)(?:=|\s{1,5})["']?)(` + value + `)`)},
 	{what: "a password", help: "/p:… and /password:…", re: compile(`(?i)((?:^|\s)/p(?:ass(?:word)?)?:["']?)([^\s"']{1,200})`)},
 	{what: "a password", help: "-u name:… and --user name:…", not: func(s string) bool { return strings.HasPrefix(s, "//") }, re: compile(`((?:^|\s)(?:-u|--user|--proxy-user)(?:=|\s{0,5})["']?[^\s:"']{1,100}:)([^\s"']{1,200})`)},

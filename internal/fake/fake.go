@@ -348,7 +348,7 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request, body []byte) {
 	case "GET me":
 		me := map[string]any{"id": "cmagent1", "name": "Recon agent", "kind": "agent", "role": map[string]any{"key": "agent", "name": "AI agent"}, "permissions": []string{"agent.submit"}, "token": map[string]any{"id": "cmtoken1", "scope": scope}, "connection": nil}
 		if on != nil {
-			me["connection"] = map[string]any{"app": "Flawtrail command line", "person": map[string]any{"id": "cmperson1", "name": "Aisha Rahman"}, "everywhere": false, "direct": direct}
+			me["connection"] = map[string]any{"app": "Flawtrail command line", "person": map[string]any{"id": "cmperson1", "name": "Aisha Rahman"}, "everywhere": false, "direct": direct, "endsAt": "2027-06-24T10:00:00.000Z"}
 		}
 		answer(w, 200, me)
 	case "GET engagements":

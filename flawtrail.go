@@ -379,6 +379,8 @@ type Connection struct {
 	Everywhere bool `json:"everywhere"`
 	// Direct is whether they chose Write in my name.
 	Direct bool `json:"direct"`
+	// EndsAt is when it ends by itself. Nil when it never does.
+	EndsAt *time.Time `json:"endsAt"`
 }
 
 // Me says who the key belongs to and what it may do.

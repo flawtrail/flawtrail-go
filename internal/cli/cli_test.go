@@ -115,7 +115,7 @@ func TestLoginStatusLogout(t *testing.T) {
 	p.no(exitSignIn, "Run: flawtrail login https://", "status")
 	p.no(exitUsage, "Say where", "login")
 	has(t, p.ok("login", p.s.URL+"/engagements"), "You are signed in to "+p.s.URL+" as Aisha Rahman", "waits in triage")
-	has(t, p.ok("status"), "Aisha Rahman, with Flawtrail command line", "only what you chose", "Connected apps", "PT-26-014", "2026-12-01 to 2026-12-18")
+	has(t, p.ok("status"), "Aisha Rahman, with Flawtrail command line", "only what you chose", "or when you end it", "PT-26-014", "2026-12-01 to 2026-12-18")
 	config, _ := os.ReadFile(filepath.Join(p.home, "config.json"))
 	if strings.Contains(string(config), "mca_") || strings.Contains(string(config), "mcr_") {
 		t.Error("the keys are in the settings")
