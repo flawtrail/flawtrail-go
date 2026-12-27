@@ -59,7 +59,8 @@ tool hides the same. Change them there first.
 3. Read the draft and publish it.
 
 `go run ./internal/release` makes the same files on your computer, in `dist/`. To try the one for
-PyPI: `pipx install flawtrail-cli --pip-args="--no-index --find-links dist"`.
+PyPI: `pipx upgrade-shared`, and then
+`pipx install flawtrail-cli --pip-args="--no-index --find-links dist"`.
 
 Before the first time, whoever owns the project does this once:
 

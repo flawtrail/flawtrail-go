@@ -72,6 +72,7 @@ jobs:
         shell: bash
         run: |
           go run ./internal/release
+          pipx upgrade-shared # pipx gets a newer pip first, and couldn't with --no-index
           pipx install flawtrail-cli --pip-args="--no-index --find-links dist"
           "$(pipx environment --value PIPX_BIN_DIR)/flawtrail" --version
 
