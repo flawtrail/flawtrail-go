@@ -33,7 +33,7 @@ import (
 const (
 	// Read is reading the engagements that the person chose.
 	Read = "read"
-	// Submit is handing in findings, evidence, notes, log entries and scans. They wait in triage.
+	// Submit is sending findings, evidence, notes, log entries and scans. They wait in triage.
 	Submit = "submit"
 	// Direct is Write in my name: what is sent is that person's own work.
 	Direct = "direct"

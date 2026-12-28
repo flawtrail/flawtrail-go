@@ -40,7 +40,7 @@ const (
 
 const exitCodes = `What the tool ends with, for scripts:
 
-  0    it worked; for log at: there is something in the log then
+  0    it worked; for log at: there is something in the log then; for scope: all of it is in
   1    something went wrong
   2    the command was written wrong, or something is missing in it
   3    you aren't signed in, or the token doesn't work
@@ -49,7 +49,9 @@ const exitCodes = `What the tool ends with, for scripts:
   6    the server can't be reached
   7    not now: too many calls, or the engagement takes nothing any more
   10   log at: maybe, something started before and has no end in the log
+       scope: an address is on neither list
   11   log at: nothing in the log then
+       scope: an address is out of scope
   130  you stopped it with Ctrl C
 
 flawtrail run ends with what the command ended with, whether logging worked or not.
@@ -231,11 +233,12 @@ func (a *app) root() *cobra.Command {
 		Use:   "flawtrail",
 		Short: "Work with Flawtrail, the pentest reporting platform, from a terminal",
 		Long: `Work with Flawtrail, the pentest reporting platform, from a terminal: run your tools
-with an activity log, hand in findings and proof, and read what is there.
+with an activity log, submit findings and proof, and read what is there.
 
 It talks only to the Flawtrail that you sign in to.`,
 		Example: `  flawtrail login https://pentest.example.com
   flawtrail use PT-26-014
+  flawtrail scope https://app.example
   flawtrail run -- nmap -sV app.example
   flawtrail new finding.md`,
 		Version:       version(),
@@ -248,7 +251,7 @@ It talks only to the Flawtrail that you sign in to.`,
 	flags.BoolVar(&a.json, "json", false, "print JSON, for scripts")
 	flags.StringVar(&a.server, "server", "", "which of your servers, by its name")
 	flags.StringVarP(&a.engagement, "engagement", "e", "", "the engagement, by its code or id")
-	root.AddGroup(&cobra.Group{ID: "account", Title: "Signing in:"}, &cobra.Group{ID: "work", Title: "Your engagement:"}, &cobra.Group{ID: "log", Title: "The activity log:"})
+	root.AddGroup(&cobra.Group{ID: "account", Title: "Signing in:"}, &cobra.Group{ID: "work", Title: "Your engagement:"}, &cobra.Group{ID: "findings", Title: "Findings:"}, &cobra.Group{ID: "log", Title: "The activity log:"})
 	add := func(group string, commands ...*cobra.Command) {
 		for _, c := range commands {
 			c.GroupID = group
@@ -256,7 +259,8 @@ It talks only to the Flawtrail that you sign in to.`,
 		}
 	}
 	add("account", a.loginCommand(), a.logoutCommand(), a.statusCommand())
-	add("work", a.engagementsCommand(), a.useCommand(), a.findingsCommand(), a.findingCommand(), a.newCommand(), a.evidenceCommand(), a.importCommand(), a.noteCommand())
+	add("work", a.engagementsCommand(), a.useCommand(), a.scopeCommand(), a.changesCommand(), a.leadsCommand(), a.noteCommand(), a.importCommand())
+	add("findings", a.findingsCommand(), a.findingCommand(), a.newCommand(), a.editCommand(), a.evidenceCommand(), a.commentCommand(), a.inboxCommand())
 	add("log", a.runCommand(), a.logCommand(), a.syncCommand())
 	root.AddCommand(
 		topic("exit-codes", "What the tool ends with, for scripts", exitCodes),
@@ -275,7 +279,7 @@ func topic(name, short, long string) *cobra.Command {
 const environment = `Variables that the tool reads:
 
   FLAWTRAIL_URL         the address of your Flawtrail, such as https://pentest.example.com
-  FLAWTRAIL_TOKEN       the token of an agent, for CI and scripts. It needs FLAWTRAIL_URL
+  FLAWTRAIL_TOKEN       the API key of an agent, for CI and scripts. It needs FLAWTRAIL_URL
                         too, so that it can't go anywhere else
   FLAWTRAIL_SERVER      one of the servers you signed in to, by its name
   FLAWTRAIL_ENGAGEMENT  the engagement, by its code or id

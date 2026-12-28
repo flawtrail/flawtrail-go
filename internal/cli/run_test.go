@@ -100,7 +100,7 @@ func TestRunWithoutATerminal(t *testing.T) {
 		var out, err bytes.Buffer
 		cmd.Stdout, cmd.Stderr = &out, &err
 		_ = cmd.Run()
-		if out.String() != "terminal false false false width 0\n\x1b[31mred\x1b[0m Ærlig\n" || err.String() != "to stderr password=hunter2\n" {
+		if out.String() != "terminal false false false width 0\n\x1b[31mred\x1b[0m Ærlig\n" || !strings.HasPrefix(err.String(), "to stderr password=hunter2\nflawtrail: logged in PT-26-014: cli.test, with no target") || !strings.HasSuffix(err.String(), "Exit code 7. Entry cmlog1\n") || strings.Count(err.String(), "\n") != 2 {
 			t.Errorf("%q %q", out.String(), err.String())
 		}
 		if cmd.ProcessState.ExitCode() != 7 || outcomeOf(t, s) != "Exit code 7" {
@@ -110,6 +110,26 @@ func TestRunWithoutATerminal(t *testing.T) {
 		if output && (!strings.Contains(got, "red Ærlig") || !strings.Contains(got, "password=…") || strings.Contains(got, "hunter2")) || !output && got != "" {
 			t.Errorf("%v: %q", output, got)
 		}
+	}
+}
+
+func TestRunSaysNothingWhenAsked(t *testing.T) {
+	s := tool(t)
+	out, _ := exec.Command(os.Args[0], "run", "-q", os.Args[0], "helper", "show").CombinedOutput()
+	if strings.Contains(string(out), "flawtrail:") || outcomeOf(t, s) != "Exit code 7" {
+		t.Errorf("%q", out)
+	}
+}
+
+func TestRunForAFinding(t *testing.T) {
+	s := tool(t)
+	out, err := exec.Command(os.Args[0], "run", "--finding", "F-09", os.Args[0], "helper", "show").CombinedOutput()
+	if err == nil || !strings.Contains(string(out), "no finding F-09") || !strings.Contains(string(out), "Nothing was run") || strings.Contains(string(out), "red") {
+		t.Errorf("%v %q", err, out)
+	}
+	_, _ = exec.Command(os.Args[0], "run", "--finding", "F-01", "--tag", "idor", "--description", "Orders of others", os.Args[0], "helper", "show").Output()
+	if e := s.Log(); len(e) != 1 || e[0]["findingId"] != "cmfinding1" || e[0]["description"] != "Orders of others" {
+		t.Error(e)
 	}
 }
 

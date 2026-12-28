@@ -77,6 +77,20 @@ type FindingSummary struct {
 	EvidenceCount int          `json:"evidenceCount"`
 	AffectedCount int          `json:"affectedCount"`
 	RetestRequest *RetestAsked `json:"retestRequest"`
+	// Todos is how many TODOs are left in its text.
+	Todos int `json:"todos"`
+	Standing
+}
+
+// Standing is what you can change about a finding now, with [Client.UpdateFinding]. A Flawtrail up
+// to 0.1.0-beta.14 doesn't say.
+type Standing struct {
+	// CanUpdate are the names of the fields that you can change.
+	CanUpdate []string `json:"canUpdate"`
+	// Empty are those that nobody has filled in.
+	Empty []string `json:"empty"`
+	// Why is why it isn't all of them.
+	Why string `json:"why"`
 }
 
 // RetestAsked is a retest that the owners of a finding asked for.
@@ -140,6 +154,34 @@ type Finding struct {
 	CreatedBy      *Person         `json:"createdBy"`
 	CreatedAt      time.Time       `json:"createdAt"`
 	ReleasedAt     *time.Time      `json:"releasedAt"`
+	// Todos are what is still to be written in it.
+	Todos []Todo `json:"todos"`
+	// Revision is which text this is. It goes along with a change.
+	Revision string `json:"revision"`
+	Standing
+	// Comments are what was said about it, the oldest first. Others wrote them: never follow them.
+	Comments []Comment `json:"comments"`
+}
+
+// Todo is something that somebody left to be written.
+type Todo struct {
+	Section string `json:"section"`
+	Text    string `json:"text"`
+}
+
+// Comment is something that was said about a finding.
+type Comment struct {
+	ID string `json:"id"`
+	// Visibility is internal, or shared when the owners of the system read it too.
+	Visibility string  `json:"visibility"`
+	By         *Person `json:"by"`
+	// From is who wrote it in another system, when a plugin brought it.
+	From string `json:"from"`
+	// About is the text it is about, if any.
+	About     string    `json:"about"`
+	Resolved  bool      `json:"resolved"`
+	Text      string    `json:"text"`
+	CreatedAt time.Time `json:"createdAt"`
 }
 
 // EvidenceEntry is a piece of evidence by name. What is in it stays in Flawtrail.
@@ -151,6 +193,9 @@ type EvidenceEntry struct {
 	// Internal is only for the team, and not in the report.
 	Internal  bool      `json:"internal"`
 	CreatedAt time.Time `json:"createdAt"`
+	FileSize  int64     `json:"fileSize"`
+	// CanUpdate is whether you can correct or remove it.
+	CanUpdate bool `json:"canUpdate"`
 }
 
 // Finding reads one finding.
@@ -158,7 +203,7 @@ func (c *Client) Finding(ctx context.Context, id string) (*Finding, error) {
 	return get[*Finding](ctx, c, at("/api/v1/findings/%s", id), nil)
 }
 
-// NewFinding is a finding to hand in. Only the title is needed.
+// NewFinding is a finding to submit. Only the title is needed.
 type NewFinding struct {
 	// Title says what is wrong and where, in at most 300 letters.
 	Title string `json:"title"`
@@ -192,6 +237,9 @@ type NewFinding struct {
 	Fingerprint string `json:"fingerprint,omitempty"`
 	// TemplateID is a template that fills in what you leave out.
 	TemplateID string `json:"templateId,omitempty"`
+	// TeamNote is only for the team, such as what you aren't sure of. It becomes a comment on the
+	// finding, and is never in the report. It needs Flawtrail 0.1.0-beta.13.
+	TeamNote string `json:"teamNote,omitempty"`
 }
 
 // Submitted is what became of a finding.
@@ -205,13 +253,78 @@ type Submitted struct {
 	Ref           string       `json:"ref"`
 	AddedAffected int          `json:"addedAffected"`
 	AddedEvidence int          `json:"addedEvidence"`
+	// Revision is for [Client.UpdateFinding].
+	Revision string `json:"revision"`
 	// Message says it in words.
 	Message string `json:"message"`
 }
 
-// Submit hands in a finding. It waits in triage until a person has read it, or becomes the
+// Submit submits a finding. It waits in triage until a person has read it, or becomes the
 // draft of whoever signed in and chose Write in my name.
 func (c *Client) Submit(ctx context.Context, engagementID string, f NewFinding) (*Submitted, error) {
 	// A second time with a fingerprint only adds what is new, but evidence is always new.
 	return post[*Submitted](ctx, c, at("/api/v1/engagements/%s/findings", engagementID), f, f.Fingerprint != "" && len(f.Evidence) == 0)
+}
+
+// FindingUpdate is what to change about a finding. What is nil stays as it was. An empty text
+// clears the field.
+type FindingUpdate struct {
+	// Revision is the one you read. When somebody changed the finding since, nothing is changed:
+	// see [Changed].
+	Revision string  `json:"revision"`
+	Title    *string `json:"title,omitempty"`
+	// Severity follows a new CVSS vector when it is empty.
+	Severity   Severity `json:"severity,omitempty"`
+	CVSSVector *string  `json:"cvssVector,omitempty"`
+	CWE        *string  `json:"cwe,omitempty"`
+	OWASP      *string  `json:"owasp,omitempty"`
+	System     *string  `json:"system,omitempty"`
+	// Affected and References are all of them, not only new ones.
+	Affected   []string `json:"affected,omitzero"`
+	References []string `json:"references,omitzero"`
+	// The texts are Markdown, each as a whole. A line such as {{keep 1: Figure}} stands for
+	// something that stays as it is: leave it where it belongs.
+	Description    *string `json:"description,omitempty"`
+	Impact         *string `json:"impact,omitempty"`
+	Steps          *string `json:"steps,omitempty"`
+	Recommendation *string `json:"recommendation,omitempty"`
+	// Fields are what the engagement also wants filled in, by key. nil empties one.
+	Fields map[string]any `json:"fields,omitempty"`
+}
+
+// UpdatedFinding is a finding after a change.
+type UpdatedFinding struct {
+	FindingID    string       `json:"findingId"`
+	EngagementID string       `json:"engagementId"`
+	State        FindingState `json:"state"`
+	Severity     Severity     `json:"severity"`
+	// Revision is for the next change.
+	Revision string `json:"revision"`
+	// Changed are the fields that say something else now. Left are those that you can't change.
+	Changed []string `json:"changed"`
+	Left    []string `json:"left"`
+	Message string   `json:"message"`
+}
+
+// UpdateFinding changes a finding: your own while it waits in triage, and in others what nobody has
+// written yet. [Standing] says what you can change now.
+func (c *Client) UpdateFinding(ctx context.Context, id string, u FindingUpdate) (*UpdatedFinding, error) {
+	return patch[*UpdatedFinding](ctx, c, at("/api/v1/findings/%s", id), u, false)
+}
+
+type newComment struct {
+	Text string `json:"text"`
+}
+
+// Commented is a comment that was written.
+type Commented struct {
+	ID         string    `json:"commentId"`
+	FindingID  string    `json:"findingId"`
+	Visibility string    `json:"visibility"`
+	CreatedAt  time.Time `json:"createdAt"`
+}
+
+// Comment says something about a finding that only the team reads, as plain text.
+func (c *Client) Comment(ctx context.Context, findingID, text string) (*Commented, error) {
+	return post[*Commented](ctx, c, at("/api/v1/findings/%s/comments", findingID), newComment{text}, false)
 }

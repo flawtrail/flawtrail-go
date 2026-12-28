@@ -60,9 +60,13 @@ type Server struct {
 	connections []*connection
 	findings    []map[string]any
 	log         []map[string]any
-	keys        map[string]string
-	renewed     int
-	reused      int
+	leads       []map[string]any
+	reports     []map[string]any
+	// changes are what others did, for GET …/changes. The point to read on from is how many were read.
+	changes []map[string]any
+	keys    map[string]string
+	renewed int
+	reused  int
 
 	// The fields below are changed in [Server.Change] once the server is in use.
 
@@ -134,6 +138,22 @@ func (s *Server) Log() []map[string]any {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.log)
+}
+
+// Happened adds something that somebody else did. finding is empty when it is about none.
+func (s *Server) Happened(action, finding string, details map[string]any) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c := map[string]any{"at": time.Now().UTC().Format(time.RFC3339), "action": action, "by": map[string]any{"name": "Aisha Rahman", "kind": "human"}, "finding": nil}
+	for _, f := range s.findings {
+		if f["id"] == finding {
+			c["finding"] = map[string]any{"id": f["id"], "ref": f["ref"], "title": f["title"]}
+		}
+	}
+	for k, v := range details {
+		c[k] = v
+	}
+	s.changes = append(s.changes, c)
 }
 
 // End ends all connections, as somebody does under Your account.
@@ -346,7 +366,7 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request, body []byte) {
 	now := time.Now().UTC().Format(time.RFC3339)
 	switch route {
 	case "GET me":
-		me := map[string]any{"id": "cmagent1", "name": "Recon agent", "kind": "agent", "role": map[string]any{"key": "agent", "name": "AI agent"}, "permissions": []string{"agent.submit"}, "token": map[string]any{"id": "cmtoken1", "scope": scope}, "connection": nil}
+		me := map[string]any{"id": "cmagent1", "name": "Recon agent", "kind": "agent", "role": map[string]any{"key": "agent", "name": "AI agent"}, "permissions": []string{"agent.submit"}, "token": map[string]any{"id": "cmtoken1", "scope": scope, "may": []string{"findings", "log", "imports"}, "engagementIds": nil}, "connection": nil}
 		if on != nil {
 			me["connection"] = map[string]any{"app": "Flawtrail command line", "person": map[string]any{"id": "cmperson1", "name": "Aisha Rahman"}, "everywhere": false, "direct": direct, "endsAt": "2027-06-24T10:00:00.000Z"}
 		}
@@ -376,9 +396,9 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request, body []byte) {
 		if direct {
 			state, ref = "draft", fmt.Sprintf("F-%02d", len(s.findings)+1)
 		}
-		f := map[string]any{"id": fmt.Sprintf("cmfinding%d", len(s.findings)+1), "ref": ref, "title": in["title"], "severity": in["severity"], "state": state, "source": "agent"}
+		f := map[string]any{"id": fmt.Sprintf("cmfinding%d", len(s.findings)+1), "ref": ref, "title": in["title"], "severity": in["severity"], "state": state, "source": "agent", "revision": "one"}
 		s.findings = append(s.findings, f)
-		answer(w, 201, map[string]any{"findingId": f["id"], "engagementId": Engagement, "merged": false, "state": state, "ref": ref, "addedAffected": 0, "addedEvidence": 0, "message": "Submitted to the triage queue of " + Code + ". A tester will review it."})
+		answer(w, 201, map[string]any{"findingId": f["id"], "engagementId": Engagement, "merged": false, "state": state, "ref": ref, "addedAffected": 0, "addedEvidence": 0, "revision": "one", "message": "Submitted to the triage queue of " + Code + ". A tester will review it. Until then you can correct it with update_finding."})
 	case "POST engagements notes":
 		answer(w, 201, map[string]any{"noteId": "cmnote1", "createdAt": now})
 	case "POST engagements imports":
@@ -405,7 +425,7 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request, body []byte) {
 	case "GET findings one":
 		for _, f := range s.findings {
 			if f["id"] == parts[1] {
-				full := map[string]any{"engagementId": Engagement, "affected": []string{"GET /api/orders/{id}"}, "description": "It checks **who** you are.", "impact": "", "steps": "1. Sign in", "recommendation": "", "createdAt": now, "createdBy": map[string]any{"name": "Aisha Rahman", "kind": "human"}, "evidence": []any{map[string]any{"id": "cmev1", "kind": "http", "caption": "The order", "createdAt": now}}, "cvss": map[string]any{"vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N", "score": 6.5, "version": "3.1"}}
+				full := map[string]any{"engagementId": Engagement, "revision": "one", "canUpdate": []string{"title", "severity"}, "empty": []string{"impact"}, "todos": []any{map[string]any{"section": "Impact", "text": "Say how many customers"}}, "comments": []any{map[string]any{"id": "cmcomment1", "visibility": "internal", "by": map[string]any{"name": "Aisha Rahman", "kind": "human"}, "about": nil, "resolved": false, "text": "Does it work for invoices too?", "createdAt": now}}, "affected": []string{"GET /api/orders/{id}"}, "description": "It checks **who** you are.", "impact": "", "steps": "1. Sign in", "recommendation": "", "createdAt": now, "createdBy": map[string]any{"name": "Aisha Rahman", "kind": "human"}, "evidence": []any{map[string]any{"id": "cmev1", "kind": "http", "caption": "The order", "createdAt": now}}, "cvss": map[string]any{"vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N", "score": 6.5, "version": "3.1"}}
 				for k, v := range f {
 					full[k] = v
 				}
@@ -416,6 +436,73 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request, body []byte) {
 			}
 		}
 		No(w, 404, "That finding doesn't exist or was deleted.")
+	case "PATCH findings one":
+		for _, f := range s.findings {
+			if f["id"] != parts[1] {
+				continue
+			}
+			had := f["revision"]
+			if had == nil {
+				had = "one"
+			}
+			if in["revision"] != had {
+				answer(w, 409, map[string]any{"statusMessage": "Somebody changed this finding since you read it.", "data": map[string]any{"code": "changed", "now": f}})
+				return
+			}
+			changed := []string{}
+			for k, v := range in {
+				if k != "revision" {
+					f[k] = v
+					changed = append(changed, k)
+				}
+			}
+			slices.Sort(changed)
+			f["revision"] = fmt.Sprint(had, "+")
+			answer(w, 200, map[string]any{"findingId": f["id"], "engagementId": Engagement, "state": f["state"], "severity": f["severity"], "revision": f["revision"], "changed": changed, "left": []string{}, "message": "Changed."})
+			return
+		}
+		No(w, 404, "That finding doesn't exist or was deleted.")
+	case "POST findings comments":
+		s.findings[0]["said"] = in["text"]
+		answer(w, 201, map[string]any{"commentId": "cmcomment2", "findingId": parts[1], "visibility": "internal", "createdAt": now})
+	case "GET engagements changes", "GET findings changes":
+		s.readChanges(w, r.URL.Query(), parts)
+	case "GET engagements leads":
+		out := []any{}
+		for _, l := range slices.Backward(s.leads) {
+			if l["done"] == (r.URL.Query().Get("done") == "true") {
+				out = append(out, l)
+			}
+		}
+		answer(w, 200, out)
+	case "POST engagements leads":
+		l := map[string]any{"id": fmt.Sprintf("cmlead%d", len(s.leads)+1), "text": in["text"], "done": false, "outcome": nil, "finding": nil, "by": map[string]any{"name": "Recon agent", "kind": "agent"}, "createdAt": now, "doneAt": nil}
+		s.leads = append(s.leads, l)
+		answer(w, 201, map[string]any{"leadId": l["id"], "createdAt": now})
+	case "PATCH leads one":
+		for _, l := range s.leads {
+			if l["id"] != parts[1] {
+				continue
+			}
+			if v, ok := in["outcome"]; ok {
+				l["outcome"] = v
+			}
+			if id, ok := in["findingId"]; ok {
+				l["finding"] = map[string]any{"id": id, "ref": "F-01", "title": "Any customer can read the orders of others"}
+			}
+			if v, ok := in["done"]; ok {
+				l["done"] = v
+			}
+			answer(w, 200, map[string]any{"leadId": l["id"], "done": l["done"], "outcome": l["outcome"], "findingId": in["findingId"]})
+			return
+		}
+		No(w, 404, "That lead doesn't exist or was deleted.")
+	case "DELETE evidence one":
+		if parts[1] != "cmev1" {
+			No(w, 404, "That evidence doesn't exist or was deleted.")
+			return
+		}
+		answer(w, 200, map[string]any{"evidenceId": parts[1], "findingId": "cmfinding1", "removed": true})
 	case "POST findings evidence":
 		list, _ := in["evidence"].([]any)
 		if len(list) == 0 || len(list) > 10 {
@@ -423,13 +510,26 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request, body []byte) {
 			return
 		}
 		more, _ := in["affected"].([]any)
-		answer(w, 201, map[string]any{"findingId": parts[1], "addedEvidence": len(list), "addedAffected": len(more)})
+		ids := make([]string, len(list))
+		for i := range ids {
+			ids[i] = fmt.Sprintf("cmev%d", i+2)
+		}
+		answer(w, 201, map[string]any{"findingId": parts[1], "addedEvidence": len(list), "addedAffected": len(more), "evidenceIds": ids})
 	case "POST uploads":
 		// Another host on purpose: a client sends files only where it was told to by the person.
 		answer(w, 200, map[string]any{"address": "https://elsewhere.example/api/uploads", "method": "PUT", "header": "Authorization: Bearer pass", "command": "curl", "worksForMinutes": 10})
 	case "POST inbox":
+		s.reports = append(s.reports, map[string]any{"id": "cmreport1", "title": in["title"], "severity": in["severity"], "state": "waiting", "fingerprint": nil, "reason": nil, "createdAt": now, "decidedAt": nil, "finding": nil, "canUpdate": true, "revision": "one"})
 		answer(w, 201, map[string]any{"reportId": "cmreport1", "merged": false, "state": "waiting", "addedAffected": 0, "addedEvidence": 0, "message": "In the shared inbox."})
-	case "GET inbox", "GET requests":
+	case "GET inbox":
+		out := []any{}
+		for _, rep := range s.reports {
+			if st := r.URL.Query().Get("state"); st == "" || st == rep["state"] {
+				out = append(out, rep)
+			}
+		}
+		answer(w, 200, out)
+	case "GET requests":
 		answer(w, 200, []any{})
 	case "GET tools":
 		answer(w, 200, []any{map[string]any{"name": "jira_comment", "title": "Comment", "description": "", "level": "ask", "inputSchema": map[string]any{"type": "object"}}})
@@ -442,6 +542,24 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request, body []byte) {
 	default:
 		No(w, 404, "Nothing here.")
 	}
+}
+
+func (s *Server) readChanges(w http.ResponseWriter, q url.Values, parts []string) {
+	limit, start := 50, 0
+	if v := q.Get("limit"); v != "" {
+		_, _ = fmt.Sscan(v, &limit)
+	}
+	if rest, ok := strings.CutPrefix(q.Get("since"), "after-"); ok {
+		_, _ = fmt.Sscan(rest, &start)
+	}
+	page, at := []any{}, start
+	for ; at < len(s.changes) && len(page) < limit; at++ {
+		about, _ := s.changes[at]["finding"].(map[string]any)
+		if parts[0] == "engagements" || about["id"] == parts[1] {
+			page = append(page, s.changes[at])
+		}
+	}
+	answer(w, 200, map[string]any{"changes": page, "more": at < len(s.changes), "next": fmt.Sprintf("after-%d", at)})
 }
 
 func (s *Server) addLog(w http.ResponseWriter, in map[string]any) {

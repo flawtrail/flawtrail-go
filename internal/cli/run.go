@@ -55,13 +55,14 @@ are, also without what looks like a secret.
 When the server can't be reached, the entry is kept on this computer, for your eyes only,
 and sent later: see flawtrail sync.
 
-With --json the entry is printed too, on the error output, so that it isn't mixed with what
-the command writes.
+Afterwards one line on the error output says what is in the log now, with the id of the
+entry: see flawtrail log outcome. --quiet leaves it out, and with --json it is JSON. On
+that output it isn't mixed with what the command writes.
 
-Aliases and commands of your shell itself aren't programs, so start the shell for them:
-flawtrail run -- sh -c "for h in a b; do nc -zv $h 443; done"`,
+Aliases, pipes and commands of your shell itself aren't programs, so start the shell for
+them: flawtrail run -- sh -c "for h in a b; do nc -zv $h 443; done"`,
 		Example: `  flawtrail run -- nmap -sV app.example
-  flawtrail run --output -- nuclei -u https://app.example
+  flawtrail run --output --description "Known mistakes in the shop" -- nuclei -u https://app.example
   flawtrail run --dry-run -- curl -u admin:hunter2 https://app.example/admin
   flawtrail run --target "PAY database" --account svc_pay -- ./check.sh`,
 		Args: func(_ *cobra.Command, args []string) error {
@@ -134,6 +135,13 @@ func (a *app) runTool(ctx context.Context, args []string, flags entryFlags, outp
 	}
 	if s.store != nil {
 		if _, err := s.store.Load(); err != nil {
+			return notRun(err)
+		}
+	}
+	if flags.finding != "" {
+		// One that isn't there would keep the entry out of the log for good.
+		_, err := a.findingID(ctx, s, flags.finding, named)
+		if err != nil && !later(err) {
 			return notRun(err)
 		}
 	}
@@ -287,23 +295,21 @@ func (a *app) finishRun(ctx context.Context, s *session, k *kept, began string, 
 		case <-ctx.Done():
 		}
 	}()
-	warnings, err := a.sendEnd(ctx, s, k, began)
+	id, warnings, err := a.sendEnd(ctx, s, k, began)
 	if err == nil {
 		if a.json && !quiet {
 			if warnings == nil {
 				warnings = []string{}
 			}
-			_ = a.writeJSON(a.err, map[string]any{"logged": true, "engagement": k.Engagement, "entry": k.Entry, "warnings": warnings})
+			_ = a.writeJSON(a.err, map[string]any{"logged": true, "id": id, "engagement": k.Engagement, "entry": k.Entry, "warnings": warnings})
 			return
 		}
-		if a.terminal[2] {
-			say("logged in %s.", first(k.Code, "the activity log"))
-		}
+		say("logged in %s: %s. %s. Entry %s", first(k.Code, "the activity log"), what(k.Entry), k.Entry.Outcome, id)
 		for _, w := range warnings {
 			say("%s", w)
 		}
 		// The way is open, so what waited goes too.
-		if done, err := a.sync(ctx, s); done.Sent > 0 && a.terminal[2] {
+		if done, err := a.sync(ctx, s); done.Sent > 0 {
 			say("%s from before sent too.", count(done.Sent, "entry", "entries"))
 		} else if len(done.Refused) > 0 {
 			say("%s from before can't be sent: see flawtrail sync.", count(len(done.Refused), "entry", "entries"))
@@ -335,23 +341,36 @@ func (a *app) finishRun(ctx context.Context, s *session, k *kept, began string, 
 	}
 }
 
-func (a *app) sendEnd(ctx context.Context, s *session, k *kept, began string) ([]string, error) {
+// what is an entry in a few words: nmap, app.example.
+func what(e flawtrail.NewLogEntry) string {
+	if e.Target == "" {
+		return e.Tool + ", with no target, because none is clear from the command (say it with --target)"
+	}
+	return e.Tool + ", " + shorten(e.Target, 100)
+}
+
+// sendEnd returns the id that the entry has in the log.
+func (a *app) sendEnd(ctx context.Context, s *session, k *kept, began string) (string, []string, error) {
 	if began != "" {
 		engagement, err := s.engagementID(ctx, k.ref())
 		if err != nil {
-			return nil, err
+			return "", nil, err
 		}
 		done, err := s.client.FinishLog(ctx, engagement, began, endOfEntry(k.Entry))
 		if err != nil {
-			return nil, err
+			return "", nil, err
 		}
-		return done.Warnings, nil
+		return began, done.Warnings, nil
 	}
 	done, err := a.send(ctx, s, k)
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
-	return done.Warnings, nil
+	id := ""
+	if len(done.IDs) == 1 {
+		id = done.IDs[0]
+	}
+	return id, done.Warnings, nil
 }
 
 // dryRun shows what would be sent.

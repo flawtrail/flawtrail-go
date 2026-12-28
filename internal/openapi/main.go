@@ -34,7 +34,7 @@ func main() {
 
 func fetch(ctx context.Context, address, token string) error {
 	if address == "" || token == "" {
-		return errors.New("say which Flawtrail, with FLAWTRAIL_URL or as an argument, and put the token of an agent there in FLAWTRAIL_TOKEN")
+		return errors.New("say which Flawtrail, with FLAWTRAIL_URL or as an argument, and put the API key of an agent there in FLAWTRAIL_TOKEN")
 	}
 	c, err := flawtrail.New(address, flawtrail.WithToken(token))
 	if err != nil {

@@ -37,7 +37,7 @@ offers Write in my name: then findings and notes are your own work at once.
 The keys go into the password store of this computer. Without an address you sign in
 again to the server you used last. Sign in to several, and choose with --server.
 
-In CI, and in scripts that run without you, use the token of an agent instead: see
+In CI, and in scripts that run without you, use the API key of an agent instead: see
 flawtrail help environment.`,
 		Example: `  flawtrail login https://pentest.example.com
   flawtrail login https://pentest.example.com --direct
@@ -120,7 +120,7 @@ func (a *app) login(ctx context.Context, args []string, to server, caGiven, plai
 	old, err := keys.Load()
 	if errors.Is(err, keystore.ErrUnavailable) {
 		p, _ := a.where()
-		return fail(exitWrong, "%v. With --plain-file the keys go into %s instead, where whoever can read your files can use them. For a server or CI, use the token of an agent: see flawtrail help environment", err, p.keys(name))
+		return fail(exitWrong, "%v. With --plain-file the keys go into %s instead, where whoever can read your files can use them. For a server or CI, use the API key of an agent: see flawtrail help environment", err, p.keys(name))
 	}
 
 	config.Address = to.Address
@@ -208,10 +208,22 @@ func may(me *flawtrail.Me) string {
 	switch {
 	case me.Token.Scope == "read":
 		return "This tool may read, and send nothing."
-	case me.Connection != nil && me.Connection.Direct:
+	case me.Connection != nil && me.Connection.Direct, me.Connection == nil && me.Kind == "human":
 		return "This tool writes in your name: findings are your drafts, and notes are yours."
 	}
 	return "This tool may read and send. What it sends waits in triage, until a person has read it."
+}
+
+// rights are the names that Flawtrail has for what a key may do.
+var rights = map[string]string{"findings": "Submit findings", "report": "Edit the report", "log": "Write to the activity log", "imports": "Import scans", "engagements": "Create engagements"}
+
+// permissions are those of a key, for one that says. A Flawtrail up to 0.1.0-beta.14 doesn't.
+func permissions(me *flawtrail.Me) string {
+	names := make([]string, len(me.Token.May))
+	for i, r := range me.Token.May {
+		names[i] = first(rights[r], r)
+	}
+	return strings.Join(names, ", ")
 }
 
 type account struct {
@@ -220,10 +232,42 @@ type account struct {
 	Me          *flawtrail.Me          `json:"me"`
 	Engagements []flawtrail.Engagement `json:"engagements"`
 	Folder      *folder                `json:"folder"`
+	// Engagement is the one that a command here is about. Null when none is chosen.
+	Engagement *chosen `json:"engagement"`
 	// EndsAt is when the connection ends by itself. Null when it never does, and for a token.
 	EndsAt *time.Time `json:"endsAt"`
 	// Kept is how many entries of the activity log wait to be sent.
 	Kept int `json:"kept"`
+}
+
+// chosen is the engagement that commands are about, and who said so.
+type chosen struct {
+	// Code is how it was named when it is on no list.
+	Code string `json:"code"`
+	ID   string `json:"id,omitempty"`
+	// From is --engagement, FLAWTRAIL_ENGAGEMENT or the path of a file.
+	From string `json:"from"`
+}
+
+func (a *app) chosenEngagement(list []flawtrail.Engagement) *chosen {
+	named, err := a.namedEngagement()
+	if err != nil {
+		return nil
+	}
+	out := &chosen{Code: first(named.code, named.ref), From: "--engagement"}
+	if strings.TrimSpace(a.engagement) == "" {
+		if out.From = "FLAWTRAIL_ENGAGEMENT"; strings.TrimSpace(a.env(out.From)) == "" {
+			if f, err := a.folder(); err == nil && f != nil {
+				out.From = f.path
+			}
+		}
+	}
+	for _, e := range list {
+		if e.ID == named.ref || strings.EqualFold(e.Code, named.ref) {
+			out.Code, out.ID = e.Code, e.ID
+		}
+	}
+	return out
 }
 
 func (a *app) account(s *session, me *flawtrail.Me, list []flawtrail.Engagement) account {
@@ -231,7 +275,7 @@ func (a *app) account(s *session, me *flawtrail.Me, list []flawtrail.Engagement)
 	if list == nil {
 		list = []flawtrail.Engagement{}
 	}
-	out := account{Server: s.name, Address: s.address, Me: me, Engagements: list, Folder: f, Kept: a.keptFor(s.address)}
+	out := account{Server: s.name, Address: s.address, Me: me, Engagements: list, Folder: f, Engagement: a.chosenEngagement(list), Kept: a.keptFor(s.address)}
 	if me.Connection != nil {
 		out.EndsAt = me.Connection.EndsAt
 	}
@@ -242,6 +286,8 @@ func (a *app) statusCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "status",
 		Short: "Who you are, where, and what you reach",
+		Long: `Who you are, on which server, what you may do and reach, and which engagement a command here
+is about. It ends with 3 when you aren't signed in.`,
 		Example: `  flawtrail status
   flawtrail status --server lab`,
 		Args: cobra.NoArgs,
@@ -262,6 +308,12 @@ func (a *app) statusCommand() *cobra.Command {
 			return a.print(all, func(w io.Writer) {
 				who, ends := me.Name+", an agent", ""
 				reaches := "the engagements that this agent is on"
+				if me.Kind == "human" {
+					who, reaches = me.Name+", with an API key", "the engagements that you can write in"
+				}
+				if me.Token.EngagementIDs != nil {
+					reaches = "only the engagements that the key was made for"
+				}
 				if c := me.Connection; c != nil {
 					who = c.Person.Name + ", with " + c.App
 					ends = "when you end it, here or in Flawtrail under Your account, Connected apps"
@@ -277,15 +329,18 @@ func (a *app) statusCommand() *cobra.Command {
 				if all.Kept > 0 {
 					kept = count(all.Kept, "entry for the activity log waits", "entries for the activity log wait") + " to be sent: flawtrail sync"
 				}
-				here := ""
-				if all.Folder != nil {
-					here = all.Folder.Code
+				here := "none yet. Choose one for this folder: flawtrail use PT-26-014"
+				if c := all.Engagement; c != nil {
+					here = c.Code + ", from " + c.From
+					if c.ID == "" {
+						here += ". It isn't among the open ones that you reach"
+					}
 				}
 				where := s.address
 				if s.name != "" && !strings.HasSuffix(s.address, "://"+s.name) {
 					where += " (" + s.name + ")"
 				}
-				a.facts(w, "Server", where, "You are", who, "Allowed", may(me), "Reaches", reaches, "Ends", ends, "This folder", here, "Waiting", kept)
+				a.facts(w, "Server", where, "You are", who, "Allowed", may(me), "Permissions", permissions(me), "Reaches", reaches, "Ends", ends, "Engagement", here, "Waiting", kept)
 				if len(list) > 0 {
 					fmt.Fprintln(w)
 					a.table(w, engagementTable(list))
@@ -309,7 +364,7 @@ flawtrail sync --discard.`,
 				return err
 			}
 			if name == "" {
-				return fail(exitUsage, "you use FLAWTRAIL_TOKEN, so there is nothing to sign out of. An administrator ends the token under Settings, Agents and tokens")
+				return fail(exitUsage, "you use FLAWTRAIL_TOKEN, so there is nothing to sign out of. An administrator ends the key under Settings, Agents and API keys")
 			}
 			keys, err := a.store(name, known)
 			if err != nil {

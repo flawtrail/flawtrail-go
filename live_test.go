@@ -76,7 +76,7 @@ func TestLiveAnswersAreReadWhole(t *testing.T) {
 	if _, err := c.AddNote(ctx, id, NewNote{Body: "Live test", FindingID: f.ID}); err != nil {
 		t.Error(err)
 	}
-	logged, err := c.AddLog(ctx, id, NewLogEntry{Key: key, StartedAt: time.Now().Add(-time.Minute), Tool: "Live test", FindingID: f.ID, Tags: []string{"live"}})
+	logged, err := c.AddLog(ctx, id, NewLogEntry{Key: key, StartedAt: time.Now().Add(-time.Minute), Tool: "Test " + key, FindingID: f.ID, Tags: []string{"live"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,54 @@ func TestLiveAnswersAreReadWhole(t *testing.T) {
 		t.Error(err)
 	}
 
+	severity := Low
+	if u, err := c.UpdateFinding(ctx, f.ID, FindingUpdate{Revision: f.Revision, Severity: severity}); err != nil || u.Severity != Low || u.Revision == f.Revision {
+		// The one from before the evidence was added is still right: that isn't text.
+		t.Error(u, err)
+	}
+	if _, err := c.UpdateFinding(ctx, f.ID, FindingUpdate{Revision: "old", Severity: severity}); err == nil {
+		t.Error("an old revision is taken")
+	} else if _, changed := Changed(err); !changed {
+		t.Error(err)
+	}
+	if _, err := c.Comment(ctx, f.ID, "Live test"); err != nil {
+		t.Error(err)
+	}
+	added, err := c.AddEvidence(ctx, f.ID, EvidenceBatch{Evidence: []Evidence{{Kind: HTTP, Request: "GET / HTTP/1.1", Response: "HTTP/1.1 200 OK"}}})
+	if err != nil || len(added.EvidenceIDs) != 1 {
+		t.Fatal(added, err)
+	}
+	if e, err := c.Evidence(ctx, added.EvidenceIDs[0], EvidenceQuery{}); err != nil || e.Response != "HTTP/1.1 200 OK" || !e.CanUpdate {
+		t.Error(e, err)
+	}
+	if picture, err := c.Evidence(ctx, f.Evidence[0].ID, EvidenceQuery{}); err != nil || picture.File == nil || (picture.Picture == nil && picture.Message == "") {
+		t.Error(picture, err)
+	}
+	caption := "Better"
+	if e, err := c.UpdateEvidence(ctx, added.EvidenceIDs[0], EvidenceUpdate{Caption: &caption}); err != nil || len(e.Changed) != 1 {
+		t.Error(e, err)
+	}
+	if e, err := c.RemoveEvidence(ctx, added.EvidenceIDs[0]); err != nil || !e.Removed {
+		t.Error(e, err)
+	}
+	lead, err := c.AddLead(ctx, id, "Live test "+key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := true
+	if l, err := c.UpdateLead(ctx, lead.ID, LeadChange{Done: &done, Outcome: "Nothing"}); err != nil || !l.Done {
+		t.Error(l, err)
+	}
+	reports, err := c.Reports(ctx, ReportWaiting)
+	if err != nil || len(reports) == 0 || !reports[0].CanUpdate {
+		t.Fatal(reports, err)
+	}
+	if r, err := c.UpdateReport(ctx, reports[0].ID, ReportUpdate{Revision: reports[0].Revision, Hint: &caption}); err != nil || len(r.Changed) != 1 {
+		t.Error(r, err)
+	}
+
 	for path, into := range map[string]any{
+		"/engagements/" + id + "/leads": []Lead{}, "/engagements/" + id + "/leads?done=true": []Lead{}, "/findings/" + f.ID + "/changes?includeOwn=true": Changes{}, "/engagements/" + id + "/changes?includeOwn=true": Changes{},
 		"/me": Me{}, "/engagements?includeClosed=true": []Engagement{}, "/engagements/" + id: EngagementDetails{}, "/engagements/" + id + "/findings": []FindingSummary{},
 		"/engagements/" + id + "/log": LogPage{}, "/findings/" + f.ID: Finding{}, "/inbox": []InboxReport{}, "/tools": []Tool{}, "/requests": []Request{},
 	} {

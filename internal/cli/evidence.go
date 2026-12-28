@@ -194,12 +194,14 @@ func (s *session) addEvidence(ctx context.Context, finding string, all []flawtra
 			return total, err
 		}
 		total.AddedEvidence += done.AddedEvidence
+		total.EvidenceIDs = append(total.EvidenceIDs, done.EvidenceIDs...)
+		total.Message = done.Message
 	}
 	return total, nil
 }
 
 func (a *app) evidenceCommand() *cobra.Command {
-	c := &cobra.Command{Use: "evidence", Short: "Add proof to a finding"}
+	c := &cobra.Command{Use: "evidence", Short: "Add proof to a finding, or take it away"}
 	var caption string
 	var internal bool
 	add := &cobra.Command{
@@ -209,7 +211,8 @@ func (a *app) evidenceCommand() *cobra.Command {
 requests with their responses, and any other text, such as what a tool said. What it is
 shows from what is in the file. - is the input.
 
-An agent, or a tool without Write in my name, can only add to findings in triage.`,
+That works until the owners of the system have the finding. Once somebody on the team has
+accepted it, what you add is internal, and a person decides whether it goes in the report.`,
 		Example: `  flawtrail evidence add F-03 order.png request.txt
   nmap -sV app.example | flawtrail evidence add F-03 - --caption "Open ports"`,
 		Args: cobra.MinimumNArgs(2),
@@ -244,12 +247,43 @@ An agent, or a tool without Write in my name, can only add to findings in triage
 			}
 			return a.print(done, func(w io.Writer) {
 				fmt.Fprintf(w, "%s added to %s.\n", capital(count(done.AddedEvidence, "piece of evidence", "pieces of evidence")), web.Plain(args[0]))
+				if done.Message != "" {
+					fmt.Fprintln(w, web.Plain(done.Message))
+				}
+				if len(done.EvidenceIDs) > 0 {
+					fmt.Fprintf(w, "To take it away again: flawtrail evidence remove %s\n", web.Plain(strings.Join(done.EvidenceIDs, " ")))
+				}
 			})
 		},
 	}
 	add.Flags().StringVar(&caption, "caption", "", "what it shows, in a line")
 	add.Flags().BoolVar(&internal, "internal", false, "only for the team: not in the report")
-	c.AddCommand(add)
+	c.AddCommand(add, &cobra.Command{
+		Use:   "remove <evidence…>",
+		Short: "Take away proof that you added",
+		Long: `Take away proof that you added yourself, such as when there is a password in it. That works
+until somebody has accepted the finding. The ids are in flawtrail finding.`,
+		Example: `  flawtrail evidence remove cmy5clg0u00am08ulyr5fbf9k`,
+		Args:    cobra.MinimumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			s, err := a.connect()
+			if err != nil {
+				return err
+			}
+			var gone []*flawtrail.RemovedEvidence
+			for _, id := range args {
+				done, err := s.client.RemoveEvidence(cmd.Context(), id)
+				if err != nil {
+					code, why := explain(err)
+					return fail(code, "%s: %s", id, why)
+				}
+				gone = append(gone, done)
+			}
+			return a.print(gone, func(w io.Writer) {
+				fmt.Fprintf(w, "%s removed.\n", capital(count(len(gone), "piece of evidence", "pieces of evidence")))
+			})
+		},
+	})
 	return c
 }
 
@@ -258,8 +292,8 @@ func (a *app) importCommand() *cobra.Command {
 	var informational bool
 	c := &cobra.Command{
 		Use:   "import <files…>",
-		Short: "Hand in what a scanner found",
-		Long: `Hand in what a scanner found: exports of Burp Suite (XML), Nessus (.nessus), Nuclei
+		Short: "Send what a scanner found",
+		Long: `Send what a scanner found: exports of Burp Suite (XML), Nessus (.nessus), Nuclei
 (JSON lines), ZAP (JSON) and any tool that writes SARIF. - is the input. Each issue waits
 in triage, and one that is there already isn't made again.`,
 		Example: `  flawtrail import scan.nessus burp-issues.xml

@@ -101,12 +101,14 @@ func (a *app) filesHelp() string {
   entries for the activity log that couldn't be sent yet, for your eyes only. They are
   encrypted when the password store works
       %s
+  how far you read with flawtrail changes: nothing secret
+      %s
   which engagement a folder belongs to: nothing secret
       .flawtrail in that folder
 
 Set FLAWTRAIL_HOME to have all but the last in a folder of your choice.
 flawtrail logout forgets the keys, and ends them at the server too.`,
-		filepath.Join(p.state, "keys-….json"), p.settings(), p.patterns(), p.kept())
+		filepath.Join(p.state, "keys-….json"), p.settings(), p.patterns(), p.kept(), p.seen())
 }
 
 // server is a Flawtrail that somebody signed in to.

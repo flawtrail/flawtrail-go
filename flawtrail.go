@@ -4,7 +4,7 @@
 //	client, err := flawtrail.New("https://pentest.example.com", flawtrail.WithToken(os.Getenv("FLAWTRAIL_TOKEN")))
 //	engagements, err := client.Engagements(ctx, flawtrail.EngagementQuery{})
 //
-// There are two ways in. A script or a pipeline uses the token of an agent. A tool that
+// There are two ways in. A script or a pipeline uses the API key of an agent. A tool that
 // somebody works in lets them sign in with the browser: that is the package signin.
 //
 // Findings are secret. The client only talks to the address you gave, over https (http
@@ -63,7 +63,7 @@ func (t fixedToken) Token(context.Context, string) (string, error) { return stri
 // Option changes how a [Client] works.
 type Option func(*Client)
 
-// WithToken uses the token of an agent (sk_…), made under Settings → Agents and tokens.
+// WithToken uses the API key of an agent (sk_…), made under Settings → Agents and API keys.
 func WithToken(token string) Option {
 	return func(c *Client) { c.keys = fixedToken(strings.TrimSpace(token)) }
 }
@@ -117,6 +117,22 @@ type Error struct {
 	// RetryAfter is how long the server asked to wait. Zero when it didn't: a Flawtrail up to
 	// 0.1.0-beta.11 never says, and lets you in again after a minute.
 	RetryAfter time.Duration
+	// Data is what the server sent along, as JSON. See [Changed].
+	Data json.RawMessage
+}
+
+// Changed is whether an error says that somebody changed a finding, a report or a section since
+// you read it. Nothing was written then. now is what it says now, as JSON.
+func Changed(err error) (now json.RawMessage, changed bool) {
+	var e *Error
+	var data struct {
+		Code string
+		Now  json.RawMessage
+	}
+	if !errors.As(err, &e) || e.Status != http.StatusConflict || json.Unmarshal(e.Data, &data) != nil || data.Code != "changed" {
+		return nil, false
+	}
+	return data.Now, true
 }
 
 func (e *Error) Error() string {
@@ -271,7 +287,11 @@ func (c *Client) once(ctx context.Context, r call, sent []byte, key string, out 
 		return 0, 0, &Unreachable{Address: c.origin, Err: err}
 	}
 	if res.StatusCode < 200 || res.StatusCode > 299 {
-		e := &Error{Status: res.StatusCode, Message: said(res, answer, c.origin), Method: r.method, Path: r.path, RetryAfter: web.RetryAfter(res)}
+		var more struct {
+			Data json.RawMessage `json:"data"`
+		}
+		_ = json.Unmarshal(answer, &more)
+		e := &Error{Status: res.StatusCode, Message: said(res, answer, c.origin), Method: r.method, Path: r.path, RetryAfter: web.RetryAfter(res), Data: more.Data}
 		return res.StatusCode, e.RetryAfter, e
 	}
 	if out == nil {
@@ -351,7 +371,7 @@ func post[T any](ctx context.Context, c *Client, path string, body any, again bo
 type Me struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
-	// Kind is agent.
+	// Kind is agent, or human for somebody's own API key.
 	Kind string `json:"kind"`
 	Role struct {
 		Key  string `json:"key"`
@@ -362,6 +382,11 @@ type Me struct {
 		ID string `json:"id"`
 		// Scope is read or write.
 		Scope string `json:"scope"`
+		// May is what it can do besides reading: findings, report, log, imports and engagements.
+		// Nil from a Flawtrail up to 0.1.0-beta.14, which has only read and write.
+		May []string `json:"may"`
+		// EngagementIDs are the ones it was made for. Nil: all that its owner can write in.
+		EngagementIDs []string `json:"engagementIds"`
 	} `json:"token"`
 	// Connection is there when somebody signed in with the browser.
 	Connection *Connection `json:"connection"`

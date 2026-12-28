@@ -204,7 +204,19 @@ func TestTokenInCI(t *testing.T) {
 	p.vars["FLAWTRAIL_TOKEN"] = fake.Token
 	p.no(exitUsage, "goes nowhere else", "status")
 	p.vars["FLAWTRAIL_URL"] = p.s.URL
-	has(t, p.ok("status"), "Recon agent, an agent")
+	has(t, p.ok("status"), "Recon agent, an agent", "waits in triage")
+	// Somebody's own key skips triage, and an agent that finds one has to see that.
+	p.s.Change(func() {
+		p.s.Before = func(w http.ResponseWriter, r *http.Request) bool {
+			if r.URL.Path != "/api/v1/me" {
+				return false
+			}
+			_, _ = io.WriteString(w, `{"id":"cmperson1","name":"Aisha Rahman","kind":"human","token":{"id":"cmtoken1","scope":"write","may":["findings"]},"connection":null}`)
+			return true
+		}
+	})
+	has(t, p.ok("status"), "Aisha Rahman, with an API key", "This tool writes in your name")
+	p.s.Change(func() { p.s.Before = nil })
 	p.no(exitUsage, "nothing to sign out of", "logout")
 	p.vars["FLAWTRAIL_TOKEN"] = "sk_wrong"
 	p.no(exitSignIn, "token that works", "status")
@@ -470,6 +482,7 @@ func TestLogCommands(t *testing.T) {
 	p.no(exitNothing, "ask the team before you say no", "log", "at", "2026-12-03", "14:05", "--zone", "Europe/Oslo")
 	p.no(exitUsage, "isn't a time zone", "log", "at", "14:05", "--zone", "Oslo")
 	p.no(exitUsage, "isn't a time", "log", "at", "noon")
+	p.no(exitUsage, `2026-12-04 23:58 is still to come. Write the day too, such as "2026-12-03 23:58"`, "log", "at", "23:58", "--zone", "UTC")
 
 	has(t, p.ok("log", "end", done.IDs[0], "--outcome", "Two hashes"), "has an end")
 	if p.s.Log()[1]["outcome"] != "Two hashes" {
@@ -646,4 +659,201 @@ func TestCompletions(t *testing.T) {
 			t.Error(topic, out)
 		}
 	}
+}
+
+func TestScope(t *testing.T) {
+	p := signedIn(t)
+	p.vars["FLAWTRAIL_ENGAGEMENT"] = fake.Code
+	p.now = time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)
+	has(t, p.ok("scope"), "PT-26-014, Payment API", "In scope\n  https://api.example.com", "Out of scope, never test these\n  mail.example.com (Run by others)")
+	has(t, p.ok("scope", "https://api.example.com/v2"), "https://api.example.com/v2: in scope", "Because of  https://api.example.com")
+	p.no(exitMaybe, "cdn.example.net: on neither list\n  Ask before", "scope", "https://api.example.com", "cdn.example.net")
+	p.no(exitNothing, "mail.example.com: out of scope\n  Because of  mail.example.com (Run by others)", "scope", "cdn.example.net", "mail.example.com")
+	p.in = "https://api.example.com\n\nmail.example.com\n"
+	code, out, _ := p.run("scope", "-", "--json")
+	var got struct {
+		Answers []struct {
+			Address, Answer string
+		}
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil || code != exitNothing || len(got.Answers) != 2 || got.Answers[0].Answer != "in" || got.Answers[1].Answer != "out" {
+		t.Error(code, out, err)
+	}
+	p.in = ""
+	p.no(exitUsage, "no addresses", "scope", "-")
+	// A long scope has the rest as bare names. They count too.
+	p.s.Change(func() {
+		p.s.Before = func(w http.ResponseWriter, r *http.Request) bool {
+			if r.URL.Path != "/api/v1/engagements/"+fake.Engagement {
+				return false
+			}
+			_, _ = io.WriteString(w, `{"id":"cmengagement1","code":"PT-26-014","acceptsSubmissions":true,"testPeriod":{"start":"2026-11-01T00:00:00Z","end":"2026-12-03T00:00:00Z"},"scope":{"in":[{"kind":"url","value":"https://a.example"}],"out":[],"alsoIn":["b.example"],"alsoOut":["c.example","Anything at night"],"note":"x"}}`)
+			return true
+		}
+	})
+	has(t, p.ok("scope"), "The test period is over.", "  b.example", "  c.example")
+	has(t, p.ok("scope", "b.example"), "b.example: in scope", "read it yourself\n  Anything at night")
+	p.no(exitNothing, "The test period is over. Ask before you test.", "scope", "c.example")
+}
+
+func TestLeads(t *testing.T) {
+	p := signedIn(t)
+	p.vars["FLAWTRAIL_ENGAGEMENT"] = fake.Code
+	has(t, p.ok("leads"), "No open leads")
+	has(t, p.ok("leads", "add", "/api/export takes any customer id"), "flawtrail leads done cmlead1")
+	p.in = "Second one, password=hunter2\n"
+	if _, _, err := p.run("leads", "add", "-"); !strings.Contains(err, "Hidden: a password.") {
+		t.Error(err)
+	}
+	out := p.ok("leads")
+	has(t, out, "Second one, password=…", "Lead  cmlead1", "From  Recon agent")
+	if strings.Index(out, "Second") > strings.Index(out, "/api/export") {
+		t.Error("the newest isn't first")
+	}
+	p.no(exitUsage, "Say what came of it", "leads", "done", "cmlead1")
+	p.no(exitNotFound, "no finding F-09", "leads", "done", "cmlead1", "--finding", "F-09")
+	p.no(exitNotFound, "doesn't exist", "leads", "done", "cmother", "x")
+	has(t, p.ok("leads", "done", "cmlead1", "It", "checks the owner"), "The lead is done")
+	has(t, p.ok("leads", "done", "cmlead2", "--finding", "F-01"), "The lead is done")
+	has(t, p.ok("leads", "--done"), "Outcome  It checks the owner", "Finding  F-01  Any customer")
+	p.ok("leads", "open", "cmlead1", "Needs a second", "customer")
+	has(t, p.ok("leads"), "Outcome  Needs a second customer")
+	var list []flawtrail.Lead
+	if err := json.Unmarshal([]byte(p.ok("leads", "--json")), &list); err != nil || len(list) != 1 || list[0].ID != "cmlead1" {
+		t.Error(list, err)
+	}
+	p.in = ""
+	p.no(exitUsage, "The lead is empty", "leads", "add")
+}
+
+func TestChanges(t *testing.T) {
+	p := signedIn(t)
+	p.vars["FLAWTRAIL_ENGAGEMENT"] = fake.Code
+	has(t, p.ok("changes"), "In the last week: nothing.")
+	p.s.Happened("dismissed_finding", "cmfinding2", map[string]any{"text": "That is how it is meant.\nSee the manual."})
+	p.s.Happened("changed_severity", "cmfinding1", map[string]any{"from": "low", "to": "high"})
+	p.s.Happened("updated_scope", "", map[string]any{"nowOutOfScope": []string{"10.0.4.12", "10.0.4.13"}})
+	p.now = p.now.Add(time.Hour)
+	out := p.ok("changes")
+	has(t, out, "Since you last looked, ", "Aisha Rahman: dismissed finding, cmfinding2 Something", "    That is how it is meant.\n    See the manual.", "Aisha Rahman: changed severity, F-01 Any customer", "    from low to high\n", "now out of scope 10.0.4.12, 10.0.4.13", "Read it again: flawtrail scope")
+	if strings.Contains(out, "\x1b") {
+		t.Error("a title can write to the terminal")
+	}
+	has(t, p.ok("changes"), "nothing.")
+	// Looking back leaves the place where it was.
+	p.s.Happened("commented", "cmfinding1", map[string]any{"text": "Fixed?"})
+	has(t, p.ok("changes", "--since", "2h"), "dismissed finding", "Fixed?")
+	has(t, p.ok("changes", "--finding", "F-01"), "Fixed?", "changed severity")
+	out = p.ok("changes", "--json")
+	var c flawtrail.Changes
+	if err := json.Unmarshal([]byte(out), &c); err != nil || len(c.Changes) != 1 || c.Changes[0].Text != "Fixed?" || c.More {
+		t.Error(out, err)
+	}
+	// A page at a time.
+	for range 5 {
+		p.s.Happened("commented", "cmfinding1", nil)
+	}
+	has(t, p.ok("changes", "--limit", "3"), "There are more. Run it again")
+	if got := strings.Count(p.ok("changes", "--limit", "0"), "commented"); got != 2 {
+		t.Error(got)
+	}
+	// Somebody else on this computer has a place of their own, and nothing secret is written down.
+	p.vars["FLAWTRAIL_ENGAGEMENT"], p.vars["FLAWTRAIL_TOKEN"] = fake.Engagement, fake.ReadOnly
+	has(t, p.ok("changes"), "In the last week")
+	b, _ := os.ReadFile(filepath.Join(p.home, "seen.json"))
+	if text := string(b); strings.Count(text, "next") != 2 || strings.Contains(text, "sk_") || strings.Contains(text, "PT-") || strings.Contains(text, "http") {
+		t.Error(text)
+	}
+	if err := os.WriteFile(filepath.Join(p.home, "seen.json"), []byte("broken"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	has(t, p.ok("changes"), "In the last week")
+}
+
+func TestEdit(t *testing.T) {
+	p := signedIn(t)
+	p.vars["FLAWTRAIL_ENGAGEMENT"] = fake.Code
+	sent := func() map[string]any {
+		t.Helper()
+		calls := p.s.Calls("PATCH", "/api/v1/findings/")
+		if len(calls) == 0 {
+			t.Fatal("nothing was sent")
+		}
+		return calls[len(calls)-1].JSON()
+	}
+	has(t, p.ok("new", "--title", "Orders of others", "--severity", "high", "--team-note", "Not tried: changing one"), "correct it with flawtrail edit cmfinding3", "Its id until it has a number: cmfinding3")
+	if got := p.s.Calls("POST", "/api/v1/engagements/cmengagement1/findings")[0].JSON(); got["teamNote"] != "Not tried: changing one" {
+		t.Error(got)
+	}
+	has(t, p.ok("finding", "cmfinding3"), "Id", "cmfinding3", "Does it work for invoices too?", "Still to write  Impact: Say how many customers", "Empty           impact", "You can change  title, severity", "Revision        one")
+	has(t, p.ok("edit", "cmfinding3", "--severity", "medium", "--impact", "", "--affected", "GET /a", "--affected", "GET /b", "--field", "floor="), "Changed.", "affected, fields, impact, severity", "one+")
+	if got := fmt.Sprint(sent()); got != "map[affected:[GET /a GET /b] fields:map[floor:<nil>] impact: revision:one severity:medium]" {
+		t.Error(got)
+	}
+	// Only what the file has. Its proof was sent before.
+	path := p.write("finding.md", "---\ncwe: 639\n---\n## Description\nNew text.\n\n## Evidence\n\n```\nx\n```\n")
+	if _, _, err := p.run("edit", "cmfinding3", path); !strings.Contains(err, "flawtrail evidence add cmfinding3") {
+		t.Error(err)
+	}
+	if got := fmt.Sprint(sent()); got != "map[cwe:639 description:New text. revision:one+]" {
+		t.Error(got)
+	}
+	p.no(exitUsage, "Say what to change", "edit", "cmfinding3")
+	p.no(exitLater, "Somebody changed it since you read it", "edit", "cmfinding3", "--title", "x", "--revision", "old")
+	// Somebody else wrote in it. A comment isn't that.
+	p.s.Happened("commented", "cmfinding3", nil)
+	p.ok("edit", "cmfinding3", "--title", "y")
+	p.s.Happened("edited_finding", "cmfinding3", nil)
+	before := len(p.s.Calls("PATCH", "/"))
+	p.no(exitLater, "Aisha Rahman wrote in it too", "edit", "cmfinding3", "--title", "x")
+	if len(p.s.Calls("PATCH", "/")) != before {
+		t.Error("it was sent anyway")
+	}
+	p.ok("edit", "cmfinding3", "--title", "x", "--revision", "one+++")
+	has(t, p.ok("edit", "F-01", "--cwe", "", "--dry-run"), `"cwe": ""`)
+
+	has(t, p.ok("comment", "F-01", "Tried", "again: 403"), "The team can read it")
+	if got := p.s.Calls("POST", "/api/v1/findings/cmfinding1/comments"); len(got) != 1 || got[0].JSON()["text"] != "Tried again: 403" {
+		t.Error(got)
+	}
+	has(t, p.ok("evidence", "remove", "cmev1"), "One piece of evidence removed")
+	p.no(exitNotFound, "cmev9: ", "evidence", "remove", "cmev9")
+}
+
+func TestInbox(t *testing.T) {
+	p := signedIn(t)
+	has(t, p.ok("inbox"), "nothing in the inbox")
+	p.no(exitUsage, "no title", "inbox", "add", "--severity", "high")
+	path := p.write("finding.md", "---\ntitle: Old admin page\nseverity: high\n---\nIt has no password.\n\n## Evidence\n\n```\nx\n```\n")
+	has(t, p.ok("inbox", "add", path, "--hint", "In the DNS of the portal"), "In the shared inbox")
+	got := p.s.Calls("POST", "/api/v1/inbox")[0].JSON()
+	if got["title"] != "Old admin page" || got["hint"] != "In the DNS of the portal" || len(got["evidence"].([]any)) != 1 {
+		t.Error(got)
+	}
+	has(t, p.ok("inbox"), "cmreport1", "waiting", "Old admin page")
+	p.no(exitUsage, "--state is one of waiting, accepted, dismissed", "inbox", "--state", "x")
+}
+
+func TestLogOutcome(t *testing.T) {
+	p := signedIn(t)
+	p.vars["FLAWTRAIL_ENGAGEMENT"] = fake.Code
+	p.ok("log", "add", "--tool", "nmap", "--outcome", "Exit code 0")
+	end := p.s.Log()[0]["endedAt"]
+	p.now = p.now.Add(time.Hour)
+	has(t, p.ok("log", "outcome", "last", "Only 22", "and 443", "--finding", "F-01"), "in the log now")
+	if e := p.s.Log()[0]; e["outcome"] != "Only 22 and 443" || e["endedAt"] != end || e["findingId"] != "cmfinding1" {
+		t.Error(e)
+	}
+	p.no(exitUsage, "holds 200 letters", "log", "outcome", "last", strings.Repeat("x", 201))
+}
+
+func TestStatusSaysWhichEngagement(t *testing.T) {
+	p := signedIn(t)
+	has(t, p.ok("status"), "Engagement   none yet", "Permissions  Submit findings, Write to the activity log, Import scans")
+	p.vars["FLAWTRAIL_ENGAGEMENT"] = "pt-26-014"
+	has(t, p.ok("status"), "PT-26-014, from FLAWTRAIL_ENGAGEMENT")
+	has(t, p.ok("status", "-e", "PT-99-001"), "PT-99-001, from --engagement. It isn't among the open ones")
+	delete(p.vars, "FLAWTRAIL_ENGAGEMENT")
+	p.ok("use", fake.Code)
+	has(t, p.ok("status"), "PT-26-014, from "+filepath.Join(p.dir, ".flawtrail"))
 }

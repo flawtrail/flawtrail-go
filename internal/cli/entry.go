@@ -23,7 +23,90 @@ var wrappers = map[string]string{
 }
 
 // interpreters run a script, which is what the tool is then.
-var interpreters = map[string]bool{"python": true, "python2": true, "python3": true, "py": true, "pypy3": true, "ruby": true, "perl": true, "node": true, "deno": true, "bun": true, "php": true, "bash": true, "sh": true, "zsh": true, "dash": true, "pwsh": true, "powershell": true, "java": true}
+var interpreters = map[string]bool{"python": true, "python2": true, "python3": true, "py": true, "pypy3": true, "ruby": true, "perl": true, "node": true, "deno": true, "bun": true, "php": true, "java": true}
+
+// shells run a script too, or the commands after -c.
+var shells = map[string]bool{"bash": true, "sh": true, "zsh": true, "dash": true, "ash": true, "ksh": true, "fish": true, "pwsh": true, "powershell": true, "cmd": true}
+
+// before are words of a shell with a command behind them.
+var before = map[string]bool{"do": true, "then": true, "else": true, "elif": true, "if": true, "while": true, "until": true, "{": true, "!": true}
+
+// besides are commands in a line for a shell that nobody would look for in the log: those of the shell, and those that only read what others wrote.
+var besides = map[string]bool{
+	"done": true, "fi": true, "esac": true, "}": true, "cd": true, "set": true, "export": true, "echo": true, "printf": true, "sleep": true, "true": true, "false": true, "test": true, "[": true, "[[": true, "read": true, "exit": true, "wait": true, "source": true, ".": true,
+	"cat": true, "head": true, "tail": true, "grep": true, "sed": true, "awk": true, "sort": true, "uniq": true, "seq": true, "xargs": true, "tee": true, "jq": true, "wc": true, "cut": true, "tr": true, "mkdir": true, "rm": true, "date": true, "type": true, "dir": true,
+}
+
+// commandsIn are the simple commands in a line for a shell, without its quotes: two in "a 'b c' | d".
+func commandsIn(line string) [][]string {
+	var all [][]string
+	var words []string
+	var word strings.Builder
+	var quote rune
+	started := false
+	endWord := func() {
+		if started {
+			words = append(words, word.String())
+		}
+		word.Reset()
+		started = false
+	}
+	endCommand := func() {
+		endWord()
+		if len(words) > 0 {
+			all = append(all, words)
+		}
+		words = nil
+	}
+	for _, r := range line {
+		switch {
+		case quote != 0 && r == quote:
+			quote = 0
+		case quote != 0:
+			word.WriteRune(r)
+		case r == '\'' || r == '"':
+			quote, started = r, true
+		case r == '\n' || strings.ContainsRune(";|&()`", r):
+			endCommand()
+		case r == ' ' || r == '\t' || r == '\r' || r == '<' || r == '>':
+			endWord()
+		default:
+			word.WriteRune(r)
+			started = true
+		}
+	}
+	endCommand()
+	return all
+}
+
+// inShell is the first tool in a line for a shell, and all the words of the line. When there is none, the tool is the shell.
+func inShell(shell, line string) (string, []string) {
+	tool := ""
+	var all []string
+	for _, words := range commandsIn(line) {
+		all = append(all, words...)
+		for len(words) > 0 && (before[words[0]] || assignment.MatchString(words[0])) {
+			words = words[1:]
+		}
+		if tool != "" || len(words) == 0 || besides[words[0]] || strings.HasPrefix(words[0], "$") {
+			continue
+		}
+		switch words[0] {
+		case "for", "case", "select", "function":
+		default:
+			tool, _ = toolOf(words)
+		}
+	}
+	return first(tool, shell), all
+}
+
+// inCode are the addresses in a program in another language. A name alone could be anything there, such as requests.get.
+func inCode(code string) []string {
+	return slices.DeleteFunc(strings.FieldsFunc(code, func(r rune) bool { return strings.ContainsRune(" \t\r\n'\"`(),;<>[]{}", r) }), func(w string) bool {
+		_, isIP := address(w)
+		return !isIP && !withScheme.MatchString(w)
+	})
+}
 
 func baseName(path string) string {
 	name := path[strings.LastIndexAny(path, `/\`)+1:]
@@ -35,7 +118,11 @@ func baseName(path string) string {
 	return name
 }
 
-var assignment = regexp.MustCompile(`^[A-Za-z_]\w*=`)
+var (
+	assignment = regexp.MustCompile(`^[A-Za-z_]\w*=`)
+	// shellLine is -c, also with others in front as in -lc, and -Command of PowerShell.
+	shellLine = regexp.MustCompile(`^-(?:[a-z]{0,4}c|command)$`)
+)
 
 // toolOf is the tool in a command, and the arguments that are its own: nmap in
 // "sudo -u root nmap -sV app.example", exploit.py in "python3 exploit.py".
@@ -68,16 +155,19 @@ func toolOf(args []string) (string, []string) {
 		args = args[i:]
 	}
 	name := baseName(args[0])
-	if !interpreters[strings.ToLower(name)] {
+	shell := shells[strings.ToLower(name)]
+	if !shell && !interpreters[strings.ToLower(name)] {
 		return name, args[1:]
 	}
 	for i := 1; i < len(args); i++ {
 		a := strings.ToLower(args[i])
 		switch {
+		case shell && i+1 < len(args) && (shellLine.MatchString(a) || a == "/c" || a == "/k"):
+			return inShell(name, strings.Join(args[i+1:], " "))
 		case (a == "-m" || a == "-jar" || a == "-file" || a == "-f") && i+1 < len(args):
 			return baseName(args[i+1]), args[i+2:]
-		case a == "-c" || a == "-e" || a == "-r" || a == "-command":
-			return name, args[i+1:]
+		case !shell && i+1 < len(args) && (a == "-c" || a == "-e" || a == "-r"):
+			return name, append(inCode(args[i+1]), args[i+2:]...)
 		case !strings.HasPrefix(a, "-"):
 			return baseName(args[i]), args[i+1:]
 		}
@@ -108,14 +198,14 @@ func targetsOf(args []string, exists func(string) bool) []string {
 			out = append(out, s)
 		}
 	}
-	before := ""
+	last := ""
 	for _, arg := range args {
-		flag := before
-		before = ""
+		flag := last
+		last = ""
 		if strings.HasPrefix(arg, "-") {
 			name, value, ok := strings.Cut(arg, "=")
 			if !ok {
-				before = arg
+				last = arg
 				continue
 			}
 			flag, arg = name, value

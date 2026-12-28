@@ -120,6 +120,65 @@ func TestCalls(t *testing.T) {
 	}
 }
 
+func TestWorkingTogether(t *testing.T) {
+	s, c := setUp(t)
+	ctx := t.Context()
+	lead, err := c.AddLead(ctx, fake.Engagement, "/api/export takes any id")
+	if err != nil || lead.ID != "cmlead1" {
+		t.Fatal(lead, err)
+	}
+	yes := true
+	if l, err := c.UpdateLead(ctx, lead.ID, LeadChange{Done: &yes, Outcome: "It checks", FindingID: "cmfinding1"}); err != nil || !l.Done || l.FindingID != "cmfinding1" {
+		t.Error(l, err)
+	}
+	if list, err := c.Leads(ctx, fake.Engagement, LeadQuery{}); err != nil || len(list) != 0 {
+		t.Error(list, err)
+	}
+	if list, err := c.Leads(ctx, fake.Engagement, LeadQuery{Done: true}); err != nil || len(list) != 1 || list[0].Outcome != "It checks" || list[0].Finding.Ref != "F-01" {
+		t.Error(list, err)
+	}
+
+	title, none := "New", ""
+	u := FindingUpdate{Revision: "one", Title: &title, CWE: &none, Affected: []string{}}
+	done, err := c.UpdateFinding(ctx, "cmfinding1", u)
+	if err != nil || len(done.Changed) != 3 {
+		t.Fatal(done, err)
+	}
+	if body := string(s.Calls("PATCH", "/api/v1/findings/cmfinding1")[0].Body); body != `{"revision":"one","title":"New","cwe":"","affected":[]}` {
+		t.Error(body)
+	}
+	_, err = c.UpdateFinding(ctx, "cmfinding1", u)
+	if now, changed := Changed(err); !changed || !strings.Contains(string(now), `"title":"New"`) {
+		t.Error(string(now), err)
+	}
+	if _, changed := Changed(errors.New("x")); changed {
+		t.Error("another error says that something changed")
+	}
+	if m, err := c.Comment(ctx, "cmfinding1", "Tried again"); err != nil || m.Visibility != "internal" {
+		t.Error(m, err)
+	}
+	if e, err := c.RemoveEvidence(ctx, "cmev1"); err != nil || !e.Removed {
+		t.Error(e, err)
+	}
+
+	s.Happened("changed_severity", "cmfinding1", map[string]any{"from": "low", "to": "high"})
+	s.Happened("commented", "cmfinding2", map[string]any{"text": "Hello"})
+	all, err := c.Changes(ctx, fake.Engagement, ChangeQuery{Limit: 1})
+	if err != nil || !all.More || len(all.Changes) != 1 || all.Changes[0].Details["to"] != "high" || len(all.Changes[0].Details) != 2 {
+		t.Fatal(all, err)
+	}
+	b, err := json.Marshal(all.Changes[0])
+	if err != nil || !strings.Contains(string(b), `"from":"low"`) || strings.Contains(string(b), `"text"`) {
+		t.Error(string(b), err)
+	}
+	if all, err = c.Changes(ctx, fake.Engagement, ChangeQuery{Since: all.Next}); err != nil || all.More || all.Changes[0].Text != "Hello" || all.Changes[0].By.Name != "Aisha Rahman" {
+		t.Error(all, err)
+	}
+	if one, err := c.FindingChanges(ctx, "cmfinding2", ChangeQuery{IncludeOwn: true}); err != nil || len(one.Changes) != 1 {
+		t.Error(one, err)
+	}
+}
+
 func TestLog(t *testing.T) {
 	s, c := setUp(t)
 	ctx := t.Context()

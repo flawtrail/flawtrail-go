@@ -31,7 +31,7 @@ go test -count=1 -run Live ./...
 ## When the API gets something new
 
 `openapi/openapi.json` is a copy of what Flawtrail says about its API. Fetch it again with the
-token of an agent, and the tests say which calls and fields are missing here:
+API key of an agent, and the tests say which calls and fields are missing here:
 
 ```sh
 FLAWTRAIL_TOKEN=… go run ./internal/openapi http://localhost:3000

@@ -1,7 +1,7 @@
 # The Flawtrail command line tool
 
 [Flawtrail](https://flawtrail.com) is an open source platform for pentest reporting. This is its
-command line tool: run your tools with an activity log, hand in findings and proof, and answer
+command line tool: run your tools with an activity log, submit findings and proof, and answer
 "was that you?" when a customer calls.
 
 ```sh
@@ -14,7 +14,7 @@ The command is called `flawtrail`:
 flawtrail login https://pentest.example.com   # opens your browser: press Allow
 flawtrail use PT-26-014                       # the engagement for this folder
 flawtrail run -- nmap -sV app.example         # runs as always, and is in the activity log
-flawtrail new finding.md                      # hands in a finding
+flawtrail new finding.md                      # submits a finding
 ```
 
 You need Flawtrail 0.1.0-beta.12 or newer. The tool talks only to the Flawtrail you give it. There

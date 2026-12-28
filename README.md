@@ -8,8 +8,8 @@
 [Flawtrail](https://github.com/flawtrail/flawtrail) is an open source platform for pentest
 reporting. Here are two ways to work with it:
 
-- **`flawtrail`**, a command line tool. Run your tools with an activity log, hand in findings and
-  proof, and answer "was that you?" when a customer calls.
+- **`flawtrail`**, a command line tool. Run your tools with an activity log, submit findings and
+  proof, and answer "was that you?" when a customer calls. People use it, and so can an AI agent.
 - **A Go library** for its REST API, for tools of your own.
 
 Both talk only to the Flawtrail you give them. There is no telemetry and no check for updates.
@@ -18,7 +18,8 @@ Both talk only to the Flawtrail you give them. There is no telemetry and no chec
 - [Install it](#install-it)
 - [All commands](#all-commands)
 - [The activity log](#the-activity-log)
-- [Hand in findings](#hand-in-findings)
+- [Submit findings](#submit-findings)
+- [A day of testing](#a-day-of-testing)
 - [What is stored where](#what-is-stored-where)
 - [In CI and scripts](#in-ci-and-scripts)
 - [The library](#the-library)
@@ -29,11 +30,12 @@ Both talk only to the Flawtrail you give them. There is no telemetry and no chec
 flawtrail login https://pentest.example.com   # opens your browser: press Allow
 flawtrail use PT-26-014                       # the engagement for this folder
 flawtrail run -- nmap -sV app.example         # runs as always, and is in the activity log
-flawtrail new finding.md                      # hands in a finding
+flawtrail new finding.md                      # submits a finding
 ```
 
-You need Flawtrail 0.1.0-beta.12 or newer. An administrator first allows it for everybody, under
-*Settings → Agents and tokens → Connected apps*.
+You need Flawtrail 0.1.0-beta.12 or newer, and for `leads`, `changes`, `edit` and
+`evidence remove` 0.1.0-beta.15. An administrator first allows the tool for everybody, under
+*Settings → Agents and API keys → Connected apps*.
 
 ## Install it
 
@@ -73,19 +75,26 @@ For completion with the Tab key, add the line for your shell to its settings:
 |---|---|
 | `flawtrail login [address]` | Signs you in with your browser. `--no-browser` prints the address to open, also for a browser on another computer. `--direct` asks for *Write in my name*, `--read-only` for no more than reading |
 | `flawtrail logout` | Ends the connection, here and at the server |
-| `flawtrail status` | Who you are, where, and what you reach |
+| `flawtrail status` | Who you are, where, what you reach, and which engagement a command is about |
 | `flawtrail engagements` | Your engagements. `--all` also shows those that are over |
 | `flawtrail use <code>` | Chooses the engagement for this folder |
-| `flawtrail findings` | The findings of the engagement. Narrow it with `--state` and `--severity` |
-| `flawtrail finding <id>` | One finding, such as `F-03` |
-| `flawtrail new [file.md]` | Hands in a finding: from a file, from flags, or written in your editor |
-| `flawtrail evidence add <finding> <files…>` | Adds proof to a finding |
-| `flawtrail import <files…>` | Hands in what a scanner found |
+| `flawtrail scope [addresses…]` | What you may test, and whether an address is part of it |
+| `flawtrail changes` | What others did since you last looked |
+| `flawtrail leads` | What is worth a look, for the whole team. `leads add`, `leads done` and `leads open` change the list |
 | `flawtrail note <text>` | Writes in the engagement's journal |
+| `flawtrail import <files…>` | Sends what a scanner found |
+| `flawtrail findings` | The findings of the engagement. Narrow it with `--state` and `--severity` |
+| `flawtrail finding <id>` | One finding, such as `F-03`, with its comments and what you can change |
+| `flawtrail new [file.md]` | Submits a finding: from a file, from flags, or written in your editor |
+| `flawtrail edit <finding> [file.md]` | Corrects a finding, such as yours while it waits in triage |
+| `flawtrail evidence add <finding> <files…>` | Adds proof to a finding. `evidence remove` takes yours away |
+| `flawtrail comment <finding> <text>` | Says something about a finding that only the team reads |
+| `flawtrail inbox add [file.md]` | Reports something that belongs to no engagement of yours. `inbox` lists what came of it |
 | `flawtrail run -- <command>` | Runs a command, and writes it in the activity log |
 | `flawtrail log` | Reads and searches the activity log |
 | `flawtrail log add` | Writes an entry yourself |
 | `flawtrail log end <entry>` | Says that something has ended |
+| `flawtrail log outcome <entry> <text>` | Says what came of it |
 | `flawtrail log link <entry> <finding>` | Says which finding came of it |
 | `flawtrail log at <time>` | Was that us? |
 | `flawtrail sync` | Sends the entries that had to wait |
@@ -113,6 +122,12 @@ flawtrail run -- nmap -sV app.example
 runs nmap as if you had typed it, with its colours, its questions, Ctrl C and its exit code. The log
 gets when it started and ended, the command, the target when that is clear, and how it ended. What
 the command writes stays with you, unless you add `--output`: then its last 10,000 letters go along.
+What you did it for goes in `--description`. One line on the error output says what is in the log
+then, and `--quiet` leaves it out:
+
+```console
+flawtrail: logged in PT-26-014: nmap, app.example. Exit code 0. Entry 6a2d966b-192b-4424-949d-06d2ce6e5f66
+```
 
 **Passwords and tokens are taken out** of the command first. `flawtrail help secrets` lists what is
 recognised, and how to add patterns of your own. No list knows them all, so look once before you use
@@ -128,9 +143,10 @@ Command     curl -u admin:… https://app.example/admin
 the next one that gets through, or with `flawtrail sync`.
 
 **Something that goes on for longer**, such as a listener, is in the log after five seconds, still
-without an end. When a finding comes of it, link the two:
+without an end. When you know what came of something, say so, and link the finding:
 
 ```sh
+flawtrail log outcome last "Only 22 and 443 are open"
 flawtrail log link last F-03
 ```
 
@@ -143,7 +159,7 @@ flawtrail log at "2027-02-09 14:05" --target 10.0.4.12 --around 15m
 It says what the log has around that time, and never more: nothing in the log doesn't mean that it
 wasn't you.
 
-## Hand in findings
+## Submit findings
 
 A finding is a Markdown file, with properties at the top and a heading for each part:
 
@@ -180,13 +196,34 @@ Host: app.example
 ````
 
 `flawtrail new finding.md` sends it, with the picture and the request as proof. `--dry-run` shows
-what would be sent. Proof isn't searched for secrets, so look at it before you send it.
+what would be sent. Proof keeps its secrets, because they can be the point of it. The tool only says
+that it saw some, so look at the proof before you send it.
+
+What only the team should read goes in `--team-note`. Until somebody accepts the finding you can
+correct it, with flags or with the file:
+
+```sh
+flawtrail edit cmy5clg0u00am08ulyr5fbf9k --severity medium
+```
 
 `flawtrail import` takes what Burp Suite, Nessus, Nuclei and ZAP export, and any SARIF file:
 
 ```sh
 nuclei -u https://app.example -jsonl | flawtrail import -
 ```
+
+## A day of testing
+
+```sh
+flawtrail changes                             # what others did since you last looked
+flawtrail scope https://app.example/admin     # in scope, out of scope, or on neither list
+flawtrail run --description "Orders of others" -- curl -s https://app.example/api/orders/7
+flawtrail leads add "/api/export takes any customer id. Not tried with two accounts."
+flawtrail leads done cmy5clg0u00am08ulyr5fbf9k "It checks the owner: 403 for 20 ids of others"
+```
+
+`flawtrail scope` compares what is written and looks no name up. It stops nothing either:
+`flawtrail run` doesn't look at the scope. An address on neither list is one to ask about.
 
 ## What is stored where
 
@@ -196,6 +233,7 @@ nuclei -u https://app.example -jsonl | flawtrail import -
 | The addresses of your servers | `config.json` in the settings folder |
 | Your own patterns for secrets, if you make that file | `patterns.txt` in the settings folder |
 | Entries for the activity log that wait | The folder `kept` in the data folder, encrypted with a key in the password store |
+| How far you read with `flawtrail changes` | `seen.json` in the data folder. There is nothing secret in it |
 | Which engagement a folder belongs to | `.flawtrail` in that folder. There is nothing secret in it |
 
 | | Settings folder | Data folder |
@@ -212,8 +250,8 @@ you start. Entries that wait aren't encrypted there either, and the tool says so
 
 ## In CI and scripts
 
-Use the token of an agent instead of signing in. Make one in Flawtrail under *Settings → Agents and
-tokens*, and put it on the team of the engagement.
+Use the API key of an agent instead of signing in. Make one in Flawtrail under *Settings → Agents and
+API keys*, and put the agent on the team of the engagement.
 
 ```yaml
 - run: nuclei -u https://staging.app.example -jsonl | flawtrail import -
@@ -235,7 +273,8 @@ tokens*, and put it on the team of the engagement.
 | 5 | It doesn't exist, or is out of your reach |
 | 6 | The server can't be reached |
 | 7 | Not now: too many calls, or the engagement takes nothing any more |
-| 10, 11 | `log at` only: maybe, and nothing in the log then |
+| 10 | `log at`: maybe. `scope`: an address is on neither list |
+| 11 | `log at`: nothing in the log then. `scope`: an address is out of scope |
 | 130 | You stopped it with Ctrl C |
 
 `flawtrail run` ends with what the command ended with, whether logging worked or not. When the

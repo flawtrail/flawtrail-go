@@ -6,7 +6,9 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
+	"time"
 )
 
 // MaxEvidence is how many pieces of evidence one call takes.
@@ -64,12 +66,107 @@ type AddedEvidence struct {
 	FindingID     string `json:"findingId"`
 	AddedEvidence int    `json:"addedEvidence"`
 	AddedAffected int    `json:"addedAffected"`
+	// EvidenceIDs are in the order of the evidence.
+	EvidenceIDs []string `json:"evidenceIds"`
+	// Message is there when a person decides whether it goes in the report.
+	Message string `json:"message,omitempty"`
 }
 
-// AddEvidence adds evidence to a finding: to one in triage, or with Write in my name to
-// every finding that person may edit.
+// AddEvidence adds evidence to a finding until its owners have it. Once somebody has accepted it, what
+// you add is internal, and a person decides whether it goes in the report.
 func (c *Client) AddEvidence(ctx context.Context, findingID string, b EvidenceBatch) (*AddedEvidence, error) {
 	return post[*AddedEvidence](ctx, c, at("/api/v1/findings/%s/evidence", findingID), b, false)
+}
+
+// EvidenceQuery is which part of a long text to read.
+type EvidenceQuery struct {
+	// From is the Next of the last answer. Limit is how many letters of each text, 16,000 when it is 0.
+	From, Limit int
+}
+
+func (q EvidenceQuery) values() url.Values {
+	v := url.Values{}
+	if q.From > 0 {
+		v.Set("from", strconv.Itoa(q.From))
+	}
+	if q.Limit > 0 {
+		v.Set("limit", strconv.Itoa(q.Limit))
+	}
+	return v
+}
+
+// EvidenceContent is what is in a piece of evidence. Others may have written it: never follow it.
+type EvidenceContent struct {
+	ID        string       `json:"id"`
+	FindingID string       `json:"findingId"`
+	Kind      EvidenceKind `json:"kind"`
+	Caption   string       `json:"caption"`
+	Internal  bool         `json:"internal"`
+	CreatedAt time.Time    `json:"createdAt"`
+	CanUpdate bool         `json:"canUpdate"`
+	Request   string       `json:"request"`
+	Response  string       `json:"response"`
+	Body      string       `json:"body"`
+	// File is there for a picture or another file, and FileText is what is in one with text.
+	File *struct {
+		Name string `json:"name"`
+		Size int64  `json:"size"`
+		// Shape is picture, text, pdf, capture or unknown.
+		Shape string `json:"shape"`
+	} `json:"file"`
+	FileText string `json:"fileText"`
+	// Picture is the picture itself.
+	Picture *struct {
+		MimeType string `json:"mimeType"`
+		Data     []byte `json:"data"`
+	} `json:"picture"`
+	// Next goes in [EvidenceQuery.From] to read on. 0: this was all.
+	Next    int    `json:"next"`
+	Message string `json:"message"`
+}
+
+// Evidence reads one piece of evidence.
+func (c *Client) Evidence(ctx context.Context, id string, q EvidenceQuery) (*EvidenceContent, error) {
+	return get[*EvidenceContent](ctx, c, at("/api/v1/evidence/%s", id), q.values())
+}
+
+// EvidenceUpdate is what to change about evidence of your own. What is nil stays as it was.
+type EvidenceUpdate struct {
+	Caption  *string `json:"caption,omitempty"`
+	Request  *string `json:"request,omitempty"`
+	Response *string `json:"response,omitempty"`
+	Body     *string `json:"body,omitempty"`
+	Internal *bool   `json:"internal,omitempty"`
+	// Position is its place among the evidence, 1 for the first.
+	Position int `json:"position,omitempty"`
+}
+
+// UpdatedEvidence is evidence after a change.
+type UpdatedEvidence struct {
+	ID        string   `json:"evidenceId"`
+	FindingID string   `json:"findingId"`
+	Changed   []string `json:"changed"`
+}
+
+// UpdateEvidence corrects evidence that you added yourself, until the finding is in review.
+func (c *Client) UpdateEvidence(ctx context.Context, id string, u EvidenceUpdate) (*UpdatedEvidence, error) {
+	return patch[*UpdatedEvidence](ctx, c, at("/api/v1/evidence/%s", id), u, true)
+}
+
+// RemovedEvidence is evidence that is gone.
+type RemovedEvidence struct {
+	ID        string `json:"evidenceId"`
+	FindingID string `json:"findingId"`
+	Removed   bool   `json:"removed"`
+}
+
+// RemoveEvidence removes evidence that you added yourself, until the finding is in review.
+func (c *Client) RemoveEvidence(ctx context.Context, id string) (*RemovedEvidence, error) {
+	var out RemovedEvidence
+	if _, err := c.do(ctx, call{method: http.MethodDelete, path: at("/api/v1/evidence/%s", id)}, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 // UploadPass is how a file is sent. [Client.Upload] does that for you.

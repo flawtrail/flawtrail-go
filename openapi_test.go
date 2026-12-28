@@ -41,6 +41,22 @@ var covered = map[string]struct {
 	"GET /api/v1/inbox":                            {call: "Reports", query: stateQuery("x"), answer: []InboxReport{}},
 	"GET /api/v1/tools":                            {call: "Tools", answer: []Tool{}},
 	"POST /api/v1/tools/{name}":                    {call: "UseTool", answer: ToolAnswer{}},
+	"POST /api/v1/engagements":                     {call: "CreateEngagement", body: NewEngagement{}, answer: CreatedEngagement{}},
+	"GET /api/v1/engagements/{id}/changes":         {call: "Changes", query: ChangeQuery{Since: "x", IncludeOwn: true, Limit: 1}.values(), answer: Changes{}},
+	"GET /api/v1/findings/{id}/changes":            {call: "FindingChanges", query: ChangeQuery{Since: "x", IncludeOwn: true, Limit: 1}.values(), answer: Changes{}},
+	"PATCH /api/v1/findings/{id}":                  {call: "UpdateFinding", body: FindingUpdate{}, answer: UpdatedFinding{}},
+	"POST /api/v1/findings/{id}/comments":          {call: "Comment", body: newComment{}, answer: Commented{}},
+	"GET /api/v1/evidence/{id}":                    {call: "Evidence", query: EvidenceQuery{From: 1, Limit: 1}.values(), answer: EvidenceContent{}},
+	"PATCH /api/v1/evidence/{id}":                  {call: "UpdateEvidence", body: EvidenceUpdate{}, answer: UpdatedEvidence{}},
+	"DELETE /api/v1/evidence/{id}":                 {call: "RemoveEvidence", answer: RemovedEvidence{}},
+	"GET /api/v1/engagements/{id}/leads":           {call: "Leads", query: LeadQuery{Done: true}.values(), answer: []Lead{}},
+	"POST /api/v1/engagements/{id}/leads":          {call: "AddLead", body: newLead{}, answer: AddedLead{}},
+	"PATCH /api/v1/leads/{id}":                     {call: "UpdateLead", body: LeadChange{}, answer: ChangedLead{}},
+	"GET /api/v1/engagements/{id}/report":          {call: "ReadReport", query: ReportQuery{SectionID: "x"}.values(), answer: ReportText{}},
+	"POST /api/v1/engagements/{id}/sections":       {call: "AddSection", body: NewSection{}, answer: WrittenSection{}},
+	"PATCH /api/v1/sections/{id}":                  {call: "WriteSection", body: SectionText{}, answer: WrittenSection{}},
+	"PATCH /api/v1/inbox/{id}":                     {call: "UpdateReport", body: ReportUpdate{}, answer: UpdatedReport{}},
+	"POST /api/v1/requests/{id}/cancel":            {call: "CancelRequest", body: cancel{}, answer: CancelledRequest{}},
 	"GET /api/v1/requests":                         {call: "Requests", query: stateQuery("x"), answer: []Request{}},
 }
 
@@ -53,6 +69,9 @@ var lists = map[string][]string{
 	"GET /api/v1/inbox state":                     texts(ReportStates),
 	"GET /api/v1/requests state":                  texts(RequestStates),
 	"GET /api/v1/engagements includeClosed":       {"true", "false"},
+	"POST /api/v1/engagements type":               EngagementTypes,
+	"POST /api/v1/engagements scope kind":         ScopeKinds,
+	"PATCH /api/v1/sections/{id} mode":            {string(Replace), string(Append)},
 }
 
 func texts[T ~string](list []T) []string {
@@ -166,7 +185,7 @@ func sameFields(t *testing.T, where string, s schema, typ reflect.Type) {
 			}
 			has = append(has, name)
 			p := s.Properties[name]
-			sameList(t, name, p)
+			sameList(t, where+" "+name, p)
 			if p.Items != nil && p.Items.Properties != nil {
 				sameFields(t, where+" "+name, *p.Items, f.Type)
 			}
@@ -185,7 +204,12 @@ func sameList(t *testing.T, where string, s schema) {
 	for _, v := range s.Enum {
 		want = append(want, v.(string))
 	}
-	same(t, "the values of "+where, want, lists[where])
+	has, ok := lists[where]
+	if !ok {
+		// Most mean the same everywhere.
+		has = lists[where[strings.LastIndex(where, " ")+1:]]
+	}
+	same(t, "the values of "+where, want, has)
 }
 
 func TestEveryAnswerIsRead(t *testing.T) {

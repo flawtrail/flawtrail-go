@@ -70,8 +70,8 @@ func compile(s string) *regexp.Regexp {
 	return regexp.MustCompile(out.String())
 }
 
-// already is a secret that was taken out before, or a place where one goes: …, ***, $TOKEN, {token}, <token>, FUZZ, ^PASS^, REDACTED.
-var already = regexp.MustCompile(`(?i)^(?:…|\.{3}|\*+|x{3,}|\$.*|%\w+%|\{.*|<.*|\^\w+\^|FUZZ\w*|\[?redacted\]?|true|false|null|none|undefined|required|optional|yes|no|on|off)$`)
+// already is a secret that was taken out before, or a place where one goes: …, ***, $TOKEN, {token}, <token>, FUZZ, ^PASS^, REDACTED, [removed].
+var already = regexp.MustCompile(`(?i)^(?:…|\.{3}|\*+|x{3,}|\$.*|%\w+%|\{.*|<.*|\^\w+\^|FUZZ\w*|\[?(?:redacted|removed)\]?|true|false|null|none|undefined|required|optional|yes|no|on|off)$`)
 
 // logsIn are the tools where -p takes a password. For most others it is a port.
 var logsIn = compile(`(?i)(?:^|[\s/\\|;&(])(?:nxc|netexec|crackmapexec|cme|evil-winrm|smbmap|sshpass|mysql|mysqldump|mongo|mongosh|certipy(?:-ad)?|bloodhound(?:-python|\.py)?|bloodyad|kerbrute|wfuzz|medusa|ncrack|hydra|xfreerdp|wmiexec|psql)(?:\.py|\.exe)?\s`)
@@ -101,7 +101,7 @@ var patterns = []pattern{
 	{what: "a password", help: "-u name:… and --user name:…", not: func(s string) bool { return strings.HasPrefix(s, "//") }, re: compile(`((?:^|\s)(?:-u|--user|--proxy-user)(?:=|\s{0,5})["']?[^\s:"']{1,100}:)([^\s"']{1,200})`)},
 	{what: "a password", help: "-p … with tools where that is a password: NetExec, evil-winrm, smbmap, sshpass, MySQL, MongoDB, psql, Certipy, BloodHound, bloodyAD, Kerbrute, wfuzz, Medusa, Ncrack, Hydra, xfreerdp, wmiexec", when: logsIn, re: compile(`((?:^|\s)-p\s{0,5}["']?)([^\s"']{3,200})`)},
 	{what: "a password", help: "domain/name:…@host, as Impacket has it", re: compile(`((?:^|\s)["']?[\w.-]{1,100}/[\w.$-]{1,100}:)([^\s@"']{1,200})(@)`)},
-	{what: "a password", help: `password=…, "token": "…" and the like: pass, pwd, secret, API key, access key, private key, token, session`, re: compile(`(?i)((?:^|[^\w-]|_)(?:` + names + `)["']?[ \t]{0,3}(?:=|:)[ \t]{0,3}["']?)(` + value + `)`)},
+	{what: "a password", help: `password=…, "token": "…" and the like: pass, pwd, secret, API key, access key, private key, token, session`, re: compile(`(?i)((?:^|[^\w-]|_)(?:` + names + `)(?:\\?["'])?[ \t]{0,3}(?:=|:)[ \t]{0,3}(?:\\?["'])?)(` + value + `)`)},
 }
 
 var (

@@ -36,6 +36,30 @@ func TestToolAndTargets(t *testing.T) {
 			t.Errorf("%s\n got %s\nwant %s", command, got, want)
 		}
 	}
+	// What stands in quotes is one argument.
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"sh", "-c", `for h in a.example b.example; do nc -zv $h 443; done`}, "nc: a.example, b.example"},
+		{[]string{"bash", "-lc", `set -e; cd /tmp && TOKEN=x sudo -u root curl -s 'https://app.example/a?b=c&d' | jq . > out.json`}, "curl: https://app.example/a"},
+		{[]string{"sh", "-c", `echo "$(cat words.txt)" | grep x`}, "sh: "},
+		{[]string{"sh", "-c", `if curl -fs https://app.example; then nmap 10.0.4.12; fi`}, "curl: https://app.example, 10.0.4.12"},
+		{[]string{"sh", "-e", "check.sh", "app.example"}, "check.sh: app.example"},
+		{[]string{"cmd", "/c", "type x.txt | nslookup app.example"}, "nslookup: app.example"},
+		{[]string{"cmd.exe", "/C", "curl https://app.example"}, "curl: https://app.example"},
+		{[]string{"powershell", "-NoProfile", "-Command", "Invoke-WebRequest", "https://app.example/x"}, "Invoke-WebRequest: https://app.example/x"},
+		{[]string{"python3", "-c", `import requests; print(requests.get("https://app.example/orders/7", timeout=5).text)`}, "python3: https://app.example/orders/7"},
+		{[]string{"node", "-e", "fetch(`https://app.example/x`)"}, "node: https://app.example/x"},
+		{[]string{"python3", "-c"}, "python3: "},
+		{[]string{"sh", "-c"}, "sh: "},
+		{[]string{"sh"}, "sh: "},
+	} {
+		tool, args := toolOf(c.args)
+		if got := tool + ": " + strings.Join(targetsOf(args, exists), ", "); got != c.want {
+			t.Errorf("%q\n got %s\nwant %s", c.args, got, c.want)
+		}
+	}
 	if got := fit([]string{"aaaa", "bbbb", "cccc"}, 16); got != "aaaa, bbbb, cccc" {
 		t.Error(got)
 	}
@@ -153,4 +177,92 @@ func TestSentence(t *testing.T) {
 func FuzzFindingFile(f *testing.F) {
 	f.Add("---\ntitle: \"x\" # y\naffected:\n  - a\n---\n## Evidence\n### b\n```http\nGET /\n```\nResponse:\n```\n200\n```\n![c](d.png)")
 	f.Fuzz(func(t *testing.T, s string) { readFindingFile(s, t.TempDir()) })
+}
+
+func TestScopeAnswers(t *testing.T) {
+	list := func(values ...string) []flawtrail.ScopeItem {
+		out := make([]flawtrail.ScopeItem, len(values))
+		for i, v := range values {
+			out[i].Value = v
+		}
+		return out
+	}
+	s := scopeText{
+		In:  list("https://api.example.com", "http://localhost:4517", "*.shop.example", "10.0.4.0/24", "com.example.app", "https://portal.example.com/v2", "db01", "The warehouse in Oslo"),
+		Out: list("http://localhost:4517/billing", "admin.shop.example", "10.0.4.12", "https://pay-*.shop.example", "mail.example.com:25", "Anything after 22:00"),
+	}
+	for asked, want := range map[string]string{
+		"https://api.example.com":              "in",
+		"https://API.example.com/v1/orders?x=": "in",
+		"http://api.example.com/":              "in",
+		"api.example.com":                      "in",
+		"api.example.com:443":                  "in",
+		"api.example.com:8443":                 "unlisted, near https://api.example.com",
+		"ssh://api.example.com":                "unlisted, near https://api.example.com",
+		"v2.api.example.com":                   "unlisted, near https://api.example.com",
+		"example.com":                          "unlisted",
+		"api.example.com.evil.example":         "unlisted",
+		"http://localhost:4517/orders":         "in",
+		"http://localhost:4517":                "in, except http://localhost:4517/billing",
+		"http://localhost:4517/billing":        "out",
+		"http://localhost:4517/billing/7?a=b":  "out",
+		"http://localhost:4517/x/../billing":   "out",
+		"http://localhost:4517/%62illing":      "out",
+		"http://localhost:4517/billings":       "in",
+		"http://localhost:9000":                "unlisted, near http://localhost:4517",
+		"localhost":                            "unlisted, near http://localhost:4517, except http://localhost:4517/billing",
+		"a.b.shop.example":                     "in",
+		"shop.example":                         "unlisted, near *.shop.example",
+		"admin.shop.example:8080":              "out",
+		"https://pay-eu.shop.example/x":        "out",
+		"*.shop.example":                       "in, except admin.shop.example, except https://pay-*.shop.example",
+		"10.0.4.7":                             "in",
+		"10.0.4.12":                            "out",
+		"10.0.4.0/25":                          "in, except 10.0.4.12",
+		"10.0.4.0/23":                          "unlisted, near 10.0.4.0/24, except 10.0.4.12",
+		"10.0.4.10-14":                         "in, except 10.0.4.12",
+		"com.example.app":                      "in",
+		"https://portal.example.com/v2/x":      "in",
+		"https://portal.example.com/v1":        "unlisted, near https://portal.example.com/v2",
+		"DB01":                                 "in",
+		"the warehouse in oslo":                "in",
+		"The warehouse in Bergen":              "unlisted",
+		"mail.example.com":                     "unlisted, except mail.example.com:25",
+	} {
+		got := s.about(asked)
+		text := got.Answer
+		if got.Answer != outOfScope {
+			for _, i := range got.Near {
+				text += ", near " + i.Value
+			}
+			for _, i := range got.Except {
+				text += ", except " + i.Value
+			}
+		}
+		if text != want {
+			t.Errorf("%s\n got %s\nwant %s", asked, text, want)
+		}
+	}
+	if left := s.notCompared(); len(left) != 1 || left[0].Value != "Anything after 22:00" {
+		t.Error(left)
+	}
+	if got := s.about("http://localhost:4517/billing"); len(got.Near) != 0 {
+		t.Errorf("%+v", got)
+	}
+	// On both lists: out counts, and it says so.
+	both := scopeText{In: list("api.example.com"), Out: list("*.example.com")}.about("api.example.com")
+	if both.Answer != outOfScope || len(both.Near) != 1 {
+		t.Errorf("%+v", both)
+	}
+}
+
+func FuzzScope(f *testing.F) {
+	f.Add("https://*.example.com:8443/a/*", "10.0.4.1-20")
+	f.Fuzz(func(t *testing.T, item, asked string) {
+		s := scopeText{In: []flawtrail.ScopeItem{{Value: item}}, Out: []flawtrail.ScopeItem{{Value: item}}}
+		if got := s.about(item).Answer; got != outOfScope {
+			t.Errorf("%q isn't what it is itself: %s", item, got)
+		}
+		s.about(asked)
+	})
 }

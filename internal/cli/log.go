@@ -88,7 +88,7 @@ what, and when. The newest come first. Times are those of this computer's clock.
 	c.Flags().StringVar(&from, "from", "", "only what was going on after this time")
 	c.Flags().StringVar(&to, "to", "", "only what was going on before this time")
 	c.Flags().IntVar(&limit, "limit", 50, "how many entries, or 0 for all")
-	c.AddCommand(a.logAddCommand(), a.logEndCommand(), a.logLinkCommand(), a.logAtCommand())
+	c.AddCommand(a.logAddCommand(), a.logEndCommand(), a.logOutcomeCommand(), a.logLinkCommand(), a.logAtCommand())
 	return c
 }
 
@@ -258,6 +258,35 @@ entries: last is your newest one without an end, and flawtrail log --json has th
 	}
 	c.Flags().StringVar(&outcome, "outcome", "", "what came of it")
 	c.Flags().StringVar(&end, "end", "", "when it ended, if not now")
+	c.Flags().StringVar(&finding, "finding", "", "the finding it led to, such as F-03")
+	return c
+}
+
+func (a *app) logOutcomeCommand() *cobra.Command {
+	var finding string
+	c := &cobra.Command{
+		Use:   "outcome <entry> <text>",
+		Short: "Say what came of something in the log",
+		Long: `Say what came of something in the log, for when that shows later than its end. It takes the
+place of what was there, such as the exit code from flawtrail run. When it ended stays as it
+was. Only for your own entries: last is your newest one, and flawtrail log --json has the ids.`,
+		Example: `  flawtrail log outcome last "Only 22 and 443 are open"
+  flawtrail log outcome cmy5clg0u00am08ulyr5fbf9k "Order 7 of another customer" --finding F-03`,
+		Args: cobra.MinimumNArgs(2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			text, err := a.hide(strings.TrimSpace(strings.Join(args[1:], " ")))
+			if err != nil {
+				return err
+			}
+			if text == "" {
+				return fail(exitUsage, "say what came of it, in quotes after the entry")
+			}
+			if n := units(text); n > flawtrail.MaxLogOutcome {
+				return fail(exitUsage, "an outcome holds %d letters, and this has %d. Put the rest in flawtrail note", flawtrail.MaxLogOutcome, n)
+			}
+			return a.finish(cmd.Context(), args[0], finding, flawtrail.LogEnd{Outcome: text}, "It is in the log now.")
+		},
+	}
 	c.Flags().StringVar(&finding, "finding", "", "the finding it led to, such as F-03")
 	return c
 }
@@ -457,6 +486,10 @@ It ends with 0 when there is something in the log, 10 for maybe, and 11 for noth
 			when, err := readTime(strings.Join(args, " "), clock, a.now())
 			if err != nil {
 				return err
+			}
+			// Just after midnight 23:58 is meant to be yesterday, and "nothing" would be the wrong answer.
+			if when.at.Add(-around).After(a.now()) {
+				return fail(exitUsage, "%s is still to come. Write the day too, such as %q", when.at.In(clock).Format("2006-01-02 15:04"), when.at.In(clock).AddDate(0, 0, -1).Format("2006-01-02 15:04"))
 			}
 			s, id, err := a.work(cmd.Context())
 			if err != nil {

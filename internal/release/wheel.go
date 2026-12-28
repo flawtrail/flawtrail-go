@@ -65,7 +65,7 @@ func metadata(version string) string {
 	return `Metadata-Version: 2.4
 Name: flawtrail-cli
 Version: ` + version + `
-Summary: Hand in pentest findings with proof, and keep the activity log, in Flawtrail from a terminal
+Summary: Submit pentest findings with proof, and keep the activity log, in Flawtrail from a terminal
 Keywords: pentest,security,findings,reporting,cli
 Author: Flawtrail
 License-Expression: MIT

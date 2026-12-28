@@ -40,7 +40,9 @@ type Reported struct {
 	State         ReportState `json:"state"`
 	AddedAffected int         `json:"addedAffected"`
 	AddedEvidence int         `json:"addedEvidence"`
-	Message       string      `json:"message"`
+	// Revision is for [Client.UpdateReport].
+	Revision string `json:"revision"`
+	Message  string `json:"message"`
 }
 
 // Report puts something in the shared inbox.
@@ -68,6 +70,9 @@ type InboxReport struct {
 	Severity    Severity    `json:"severity"`
 	State       ReportState `json:"state"`
 	Fingerprint string      `json:"fingerprint"`
+	// CanUpdate is whether you can still correct it, with [Client.UpdateReport] and the Revision.
+	CanUpdate bool   `json:"canUpdate"`
+	Revision  string `json:"revision"`
 	// Reason is why it was dismissed.
 	Reason    string     `json:"reason"`
 	CreatedAt time.Time  `json:"createdAt"`
@@ -83,6 +88,41 @@ type InboxReport struct {
 // Reports lists what you reported to the inbox. An empty state is all of them.
 func (c *Client) Reports(ctx context.Context, state ReportState) ([]InboxReport, error) {
 	return get[[]InboxReport](ctx, c, "/api/v1/inbox", stateQuery(string(state)))
+}
+
+// ReportUpdate is what to change about a report in the inbox. What is nil stays as it was.
+type ReportUpdate struct {
+	// Revision is the one from [Client.Reports].
+	Revision   string   `json:"revision"`
+	Title      *string  `json:"title,omitempty"`
+	Severity   Severity `json:"severity,omitempty"`
+	CVSSVector *string  `json:"cvssVector,omitempty"`
+	CWE        *string  `json:"cwe,omitempty"`
+	OWASP      *string  `json:"owasp,omitempty"`
+	System     *string  `json:"system,omitempty"`
+	// Affected and References are all of them, not only new ones.
+	Affected   []string `json:"affected,omitzero"`
+	References []string `json:"references,omitzero"`
+	// The texts are Markdown, each as a whole.
+	Description    *string `json:"description,omitempty"`
+	Impact         *string `json:"impact,omitempty"`
+	Steps          *string `json:"steps,omitempty"`
+	Recommendation *string `json:"recommendation,omitempty"`
+	Hint           *string `json:"hint,omitempty"`
+}
+
+// UpdatedReport is a report after a change.
+type UpdatedReport struct {
+	ReportID string      `json:"reportId"`
+	State    ReportState `json:"state"`
+	Revision string      `json:"revision"`
+	Changed  []string    `json:"changed"`
+	Message  string      `json:"message"`
+}
+
+// UpdateReport corrects a report of your own while it waits in the inbox.
+func (c *Client) UpdateReport(ctx context.Context, reportID string, u ReportUpdate) (*UpdatedReport, error) {
+	return patch[*UpdatedReport](ctx, c, at("/api/v1/inbox/%s", reportID), u, false)
 }
 
 func stateQuery(state string) url.Values {
@@ -143,10 +183,12 @@ const (
 	RequestWaiting RequestState = "waiting"
 	RequestDone    RequestState = "done"
 	RequestRefused RequestState = "refused"
+	// RequestCancelled is one that you withdrew.
+	RequestCancelled RequestState = "cancelled"
 )
 
 // RequestStates are all of them.
-var RequestStates = []RequestState{RequestWaiting, RequestDone, RequestRefused}
+var RequestStates = []RequestState{RequestWaiting, RequestDone, RequestRefused, RequestCancelled}
 
 // Request is what you wanted to do with a tool that asks a person first.
 type Request struct {
@@ -165,4 +207,20 @@ type Request struct {
 // Requests lists what you asked people for. An empty state is all of them.
 func (c *Client) Requests(ctx context.Context, state RequestState) ([]Request, error) {
 	return get[[]Request](ctx, c, "/api/v1/requests", stateQuery(string(state)))
+}
+
+type cancel struct {
+	Reason string `json:"reason,omitempty"`
+}
+
+// CancelledRequest is a request that was withdrawn.
+type CancelledRequest struct {
+	ID      string       `json:"requestId"`
+	State   RequestState `json:"state"`
+	Message string       `json:"message"`
+}
+
+// CancelRequest withdraws a request that still waits. People read the reason.
+func (c *Client) CancelRequest(ctx context.Context, id, reason string) (*CancelledRequest, error) {
+	return post[*CancelledRequest](ctx, c, at("/api/v1/requests/%s/cancel", id), cancel{reason}, false)
 }

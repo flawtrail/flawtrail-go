@@ -74,6 +74,11 @@ type EngagementDetails struct {
 		// In may be tested, Out never.
 		In  []ScopeItem `json:"in"`
 		Out []ScopeItem `json:"out"`
+		// AlsoIn and AlsoOut are there when the scope is long. They count just as much, without
+		// their kinds and notes. Note says so.
+		AlsoIn  []string `json:"alsoIn,omitempty"`
+		AlsoOut []string `json:"alsoOut,omitempty"`
+		Note    string   `json:"note,omitempty"`
 	} `json:"scope"`
 	Systems []System `json:"systems"`
 	Team    []struct {
@@ -82,6 +87,8 @@ type EngagementDetails struct {
 		Kind string `json:"kind"`
 	} `json:"team"`
 	Templates []Template `json:"templates"`
+	// OpenLeads is how many leads somebody still has to look at: see [Client.Leads].
+	OpenLeads int `json:"openLeads"`
 	// FindingFields are what this engagement also wants filled in, see [NewFinding.Fields].
 	FindingFields []FindingField `json:"findingFields"`
 	// Findings are those there already, so that you don't report what is known.
@@ -90,7 +97,7 @@ type EngagementDetails struct {
 
 // ScopeItem is a target, or something that must not be tested.
 type ScopeItem struct {
-	// Kind is for example url, domain, ip, network, api or app.
+	// Kind is one of [ScopeKinds].
 	Kind  string `json:"kind"`
 	Value string `json:"value"`
 	Notes string `json:"notes"`
@@ -146,6 +153,53 @@ type KnownFinding struct {
 // Engagement reads one engagement: its scope, systems, test period, templates and findings.
 func (c *Client) Engagement(ctx context.Context, id string) (*EngagementDetails, error) {
 	return get[*EngagementDetails](ctx, c, at("/api/v1/engagements/%s", id), nil)
+}
+
+// NewEngagement is a test to plan. Whoever owns the agent or signed in leads it.
+type NewEngagement struct {
+	Title string `json:"title"`
+	// Type is the kind of test: see [EngagementTypes].
+	Type    string `json:"type"`
+	Summary string `json:"summary,omitempty"`
+	// StartDate and EndDate are days, such as 2027-02-01.
+	StartDate string `json:"startDate,omitempty"`
+	EndDate   string `json:"endDate,omitempty"`
+	// Customer is the name or the key of who it is for, or "own". Needed when you test for customers.
+	Customer string           `json:"customer,omitempty"`
+	Scope    []NewScopeTarget `json:"scope,omitempty"`
+}
+
+// NewScopeTarget is a target of a [NewEngagement].
+type NewScopeTarget struct {
+	// Kind is one of [ScopeKinds].
+	Kind  string `json:"kind"`
+	Value string `json:"value"`
+	Notes string `json:"notes,omitempty"`
+	// InScope is false for what must not be tested. Nil: true.
+	InScope *bool `json:"inScope,omitempty"`
+}
+
+// EngagementTypes are the kinds of test.
+var EngagementTypes = []string{"web_app", "api", "mobile_app", "external_network", "internal_network", "cloud", "ot", "code_review", "red_team", "bug_bounty", "retest"}
+
+// ScopeKinds are the kinds of target.
+var ScopeKinds = []string{"url", "domain", "host", "ip_range", "api", "mobile_app", "repository", "cloud_account", "other"}
+
+// CreatedEngagement is an engagement that was made.
+type CreatedEngagement struct {
+	ID     string `json:"engagementId"`
+	Code   string `json:"code"`
+	Title  string `json:"title"`
+	Status string `json:"status"`
+	// Lead is the name of whoever leads it.
+	Lead    string `json:"lead"`
+	URL     string `json:"url"`
+	Message string `json:"message"`
+}
+
+// CreateEngagement makes an engagement. It takes a key with the permission Create engagements.
+func (c *Client) CreateEngagement(ctx context.Context, e NewEngagement) (*CreatedEngagement, error) {
+	return post[*CreatedEngagement](ctx, c, "/api/v1/engagements", e, false)
 }
 
 // NewNote is something for the engagement's journal.

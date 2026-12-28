@@ -52,11 +52,7 @@ type LogEntry struct {
 }
 
 // LogFinding is the finding an entry led to.
-type LogFinding struct {
-	ID    string `json:"id"`
-	Ref   string `json:"ref"`
-	Title string `json:"title"`
-}
+type LogFinding = FindingRef
 
 // LogQuery is which entries to read.
 type LogQuery struct {
