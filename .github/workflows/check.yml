@@ -5,7 +5,7 @@ on:
   pull_request:
   push:
     branches: [main]
-  # Holes are found in what is already here too.
+  # Vulnerabilities are found in what is already here too.
   schedule:
     - cron: "17 5 * * 1"
   # Before a release (release.yml).

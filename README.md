@@ -53,7 +53,7 @@ is in your `PATH`. To check a download, compare it with `SHA256SUMS`, and ask Gi
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
-gh attestation verify flawtrail_0.1.0_linux_amd64.tar.gz --repo flawtrail/flawtrail-go
+gh attestation verify flawtrail_0.2.0_linux_amd64.tar.gz --repo flawtrail/flawtrail-go
 ```
 
 The files aren't signed for Windows or macOS, so those may ask before they start it the first time.
@@ -329,7 +329,7 @@ share them. They take turns, because Flawtrail ends a connection when a spent ke
 
 ## Help and licence
 
-Found a bug? Open an issue. A security hole goes another way: see [SECURITY.md](SECURITY.md). To
+Found a bug? Open an issue. A vulnerability goes another way: see [SECURITY.md](SECURITY.md). To
 build and test it, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 MIT, see [LICENSE](LICENSE). Flawtrail itself has another licence.

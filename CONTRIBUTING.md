@@ -1,7 +1,7 @@
 # Contributing
 
 Thank you for helping. Send a bug or a small fix right away. For something new, open an issue
-first, so that nobody builds what doesn't fit. A security hole goes another way: see
+first, so that nobody builds what doesn't fit. A vulnerability goes another way: see
 [SECURITY.md](SECURITY.md).
 
 You need [Go](https://go.dev/dl/), and nothing else.

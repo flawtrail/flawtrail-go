@@ -4,7 +4,7 @@ What changes for people who use the library or the command line. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can need something
 from you, and says so here.
 
-## Not released
+## 0.2.0
 
 New commands, for a whole day of testing. `leads`, `changes`, `edit` and `evidence remove` need
 Flawtrail 0.1.0-beta.15, `comment` and `--team-note` 0.1.0-beta.13.
