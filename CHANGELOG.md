@@ -4,14 +4,15 @@ What changes for people who use the library or the command line. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can need something
 from you, and says so here.
 
-## Unreleased
+## 0.3.0
 
 Report themes, for Flawtrail 0.1.0-beta.19 and a key with *Make and edit report themes*:
 
 - **`flawtrail theme pull`** gets a theme as files, **`push`** sends what you changed as a draft that a
   person publishes, **`check`** says what is wrong by file and line, and **`list`** shows what there is.
   Neither side writes over what somebody else changed.
-- `flawtrail theme init`, `dev`, `render` and `pack` hand over to `flawtrail-theme`, if you have it.
+- `flawtrail theme init`, `dev`, `render` and `pack` hand over to `flawtrail-theme`, if you have it:
+  `npm install -g @flawtrail/theme-kit`.
 - The library has the same: `Themes`, `Theme`, `CreateTheme`, `UpdateTheme`, `CheckTheme`, `ThemeAsset`,
   `ThemeExport`, `ThemePreview` and `ThemeReference`, and `UploadForTheme` for pictures and fonts.
 - The library knows what a section of a report is, whatever it is called: `Role` in `Section`,

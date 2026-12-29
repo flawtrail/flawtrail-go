@@ -31,7 +31,7 @@ import (
 //go:generate go run ./internal/openapi
 
 // Version is the version of this library, and of the command line tool.
-const Version = "0.2.0"
+const Version = "0.3.0"
 
 // maxWait is the longest that a call waits before it tries again. When the server asks for
 // more, the call fails at once, and says how long.

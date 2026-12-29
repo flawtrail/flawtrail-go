@@ -53,7 +53,7 @@ is in your `PATH`. To check a download, compare it with `SHA256SUMS`, and ask Gi
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
-gh attestation verify flawtrail_0.2.0_linux_amd64.tar.gz --repo flawtrail/flawtrail-go
+gh attestation verify flawtrail_0.3.0_linux_amd64.tar.gz --repo flawtrail/flawtrail-go
 ```
 
 The files aren't signed for Windows or macOS, so those may ask before they start it the first time.
@@ -251,8 +251,13 @@ You need the permission *Make and edit report themes*: tick it when you sign in,
 Only somebody who manages themes can. This needs Flawtrail 0.1.0-beta.19.
 
 `flawtrail theme init`, `dev`, `render` and `pack` start `flawtrail-theme`, a program of its own that lays out
-reports on your computer, also without a Flawtrail: you see the pages while you write.
-[How to get it](https://github.com/flawtrail/flawtrail/blob/main/docs/THEME-KIT.md)
+reports on your computer, also without a Flawtrail: you see the pages while you write. It takes Node.js:
+
+```sh
+npm install -g @flawtrail/theme-kit
+```
+
+[Its guide](https://flawtrail.com/docs/theme-kit) has the rest.
 
 ## What is stored where
 

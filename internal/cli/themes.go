@@ -36,10 +36,11 @@ const (
 	// part of the theme.
 	themeFile = ".flawtrail-theme"
 	// mostThemeFiles and mostThemeBytes are more than any theme has.
-	mostThemeFiles = 500
-	mostThemeBytes = 16 << 20
-	themeKit       = "flawtrail-theme"
-	themeKitGuide  = "https://github.com/flawtrail/flawtrail/blob/main/docs/THEME-KIT.md"
+	mostThemeFiles  = 500
+	mostThemeBytes  = 16 << 20
+	themeKit        = "flawtrail-theme"
+	themeKitInstall = "npm install -g @flawtrail/theme-kit"
+	themeKitGuide   = "https://flawtrail.com/docs/theme-kit"
 )
 
 // themeOrigin is which theme a folder has, and what its files said when it was last the same as there.
@@ -63,9 +64,12 @@ What you push is a draft. No report changes before a person publishes it in Flaw
 the draft from before can be had back there.
 
 You need the permission Make and edit report themes: tick it when you sign in, or give it to
-an API key. dev, init, render and pack work without a Flawtrail. They are part of
-flawtrail-theme, which you get at
-` + themeKitGuide,
+an API key. init, dev, render and pack work without a Flawtrail. They are part of
+flawtrail-theme, a program of its own that takes Node.js:
+
+  ` + themeKitInstall + `
+
+Its guide is at ` + themeKitGuide,
 		Example: `  flawtrail theme list
   flawtrail theme pull "Kelpie Pay"
   flawtrail theme check kelpie-pay
@@ -713,7 +717,7 @@ func (a *app) kitCommand(name, short string) *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			program, err := exec.LookPath(themeKit)
 			if err != nil {
-				return fail(exitNoCommand, "this takes %s, which isn't on this computer. It builds report themes without a Flawtrail: the pages while you write, PDFs, Word files and checks. %s says how to get it", themeKit, themeKitGuide)
+				return fail(exitNoCommand, "this takes %s, which isn't on this computer. It builds report themes without a Flawtrail: the pages while you write, PDFs, Word files and checks. %s gets it", themeKit, themeKitInstall)
 			}
 			run := exec.Command(program, append([]string{name}, args...)...)
 			run.Dir = a.dir

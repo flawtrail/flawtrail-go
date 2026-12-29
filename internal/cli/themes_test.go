@@ -299,7 +299,7 @@ func TestThemeKit(t *testing.T) {
 	p := somebody(t)
 	t.Setenv("PATH", t.TempDir())
 	p.no(exitNoCommand, "This takes flawtrail-theme, which isn't on this computer. It builds report themes without a Flawtrail", "theme", "dev")
-	p.no(exitNoCommand, "THEME-KIT.md", "theme", "init", "--help")
+	p.no(exitNoCommand, "npm install -g @flawtrail/theme-kit", "theme", "init", "--help")
 
 	bin := t.TempDir()
 	name, script := "flawtrail-theme", "#!/bin/sh\nprintf '%s|' \"$@\"\nexit 3\n"
