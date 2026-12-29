@@ -4,7 +4,7 @@ What changes for people who use the library or the command line. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can need something
 from you, and says so here.
 
-## Next
+## 0.3.1
 
 - What a server answers can't steer the terminal in three more places.
 

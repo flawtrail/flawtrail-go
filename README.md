@@ -52,7 +52,7 @@ is in your `PATH`. To check a download, compare it with `SHA256SUMS`, and ask Gi
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
-gh attestation verify flawtrail_0.3.0_linux_amd64.tar.gz --repo flawtrail/flawtrail-go
+gh attestation verify flawtrail_0.3.1_linux_amd64.tar.gz --repo flawtrail/flawtrail-go
 ```
 
 The files aren't signed for Windows or macOS, so those may ask before they start it the first time.
