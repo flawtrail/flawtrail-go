@@ -196,6 +196,10 @@ func oauthNo(w http.ResponseWriter, status int, code, text string) {
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
+	if r.ContentLength < 0 && len(body) > 1<<20 {
+		No(w, http.StatusRequestEntityTooLarge, "The request is too large.")
+		return
+	}
 	s.mu.Lock()
 	s.calls = append(s.calls, Call{r.Method, r.URL.Path, r.URL.RawQuery, r.Header.Clone(), body})
 	before := s.Before

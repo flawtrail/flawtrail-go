@@ -20,10 +20,10 @@ Report themes, for Flawtrail 0.1.0-beta.19 and a key with *Make and edit report 
 
 Fixed:
 
-- **A large scan could arrive with parts missing, and nothing said so.** It happened when the server
-  refused the first try before it had read all of it, as it does when a sign-in has expired: the
-  second try and the first read the same file at once. If you import large files, import them again.
-  What is there already isn't made twice.
+- **`flawtrail import` takes scans of more than 1 MB**, up to the 25 MB it always promised. It didn't
+  say how much it was going to send, and Flawtrail stops at 1 MB then: "The request is too large."
+- A file in the library's `Upload` or `ImportScan` is read before it is sent. It can be sent a second
+  time when the server was busy, whatever kind of reader it comes from, and arrives whole.
 
 ## 0.2.0
 

@@ -13,6 +13,7 @@ package flawtrail
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/x509"
 	"encoding/json"
@@ -158,14 +159,12 @@ type call struct {
 	query  url.Values
 	// body is sent as JSON.
 	body any
-	// stream is sent instead of body. It is asked for again for each try.
-	stream func() (io.Reader, error)
+	// raw is sent as it is, instead of body.
+	raw []byte
+	// contentType is what raw is. Empty: JSON.
+	contentType string
 	// key replaces the client's own.
 	key string
-	// type of the stream.
-	contentType string
-	// size of the stream, when it is known.
-	size int64
 	// again is whether sending it twice does no more than once.
 	again bool
 }
@@ -173,7 +172,7 @@ type call struct {
 // do makes a call and reads the answer into out. It returns the status.
 func (c *Client) do(ctx context.Context, r call, out any) (int, error) {
 	r.again = r.again || r.method == http.MethodGet
-	var sent []byte
+	sent := r.raw
 	if r.body != nil {
 		var err error
 		if sent, err = json.Marshal(r.body); err != nil {
@@ -238,19 +237,10 @@ func worthTrying(r call, status int, err error) bool {
 	return false
 }
 
-var errOnlyOnce = errors.New("flawtrail: this can't be sent again, because it was read from a stream")
-
 func (c *Client) once(ctx context.Context, r call, sent []byte, key string, out any) (int, time.Duration, error) {
 	var body io.Reader
-	contentType := "application/json"
-	switch {
-	case r.stream != nil:
-		s, err := r.stream()
-		if err != nil {
-			return 0, 0, err
-		}
-		body, contentType = s, r.contentType
-	case r.body != nil:
+	if sent != nil {
+		// The request says how long it is. Flawtrail takes 1 MB at most from one that doesn't.
 		body = bytes.NewReader(sent)
 	}
 	address := c.origin + r.path
@@ -261,11 +251,8 @@ func (c *Client) once(ctx context.Context, r call, sent []byte, key string, out 
 	if err != nil {
 		return 0, 0, fmt.Errorf("flawtrail: %w", err)
 	}
-	if r.stream != nil && r.size > 0 {
-		req.ContentLength = r.size
-	}
 	if body != nil {
-		req.Header.Set("Content-Type", contentType)
+		req.Header.Set("Content-Type", cmp.Or(r.contentType, "application/json"))
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Authorization", "Bearer "+key)
@@ -274,10 +261,6 @@ func (c *Client) once(ctx context.Context, r call, sent []byte, key string, out 
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
 			return 0, 0, err
-		}
-		var unread *readError
-		if errors.As(err, &unread) {
-			return 0, 0, unread
 		}
 		return 0, 0, &Unreachable{Address: c.origin, Err: err}
 	}

@@ -1,6 +1,7 @@
 package flawtrail
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -9,7 +10,6 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -201,8 +201,7 @@ type Uploaded struct {
 	Message string       `json:"message"`
 }
 
-// Upload sends a picture (PNG, JPEG, GIF or WebP) or a PDF of at most 25 MB, without holding
-// it in memory. size is its length in bytes, or 0 when you don't know it.
+// Upload sends a picture (PNG, JPEG, GIF or WebP) or a PDF of at most 25 MB. size is its length in bytes, or 0 when you don't know it.
 func (c *Client) Upload(ctx context.Context, file io.Reader, size int64) (*Uploaded, error) {
 	pass, err := c.UploadPass(ctx)
 	if err != nil {
@@ -228,67 +227,34 @@ func (c *Client) upload(ctx context.Context, pass *UploadPass, file io.Reader, s
 	if err != nil || !ok || pass.Method != http.MethodPut || !strings.HasPrefix(to.Path, "/api/") {
 		return nil, fmt.Errorf("flawtrail: %s has a way of taking files that this version doesn't know. Update it", c.origin)
 	}
+	content, err := whole(file, size)
+	if err != nil {
+		return nil, err
+	}
 	var out Uploaded
-	_, err = c.do(ctx, call{method: http.MethodPut, path: to.EscapedPath(), stream: again(file), contentType: "application/octet-stream", size: size, key: key}, &out)
+	_, err = c.do(ctx, call{method: http.MethodPut, path: to.EscapedPath(), raw: content, contentType: "application/octet-stream", key: key}, &out)
 	if err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
-// again gives a reader from its beginning each time, if it can. The one from before gives nothing
-// more: a server can answer before it has read everything, and then the try before still reads.
-func again(r io.Reader) func() (io.Reader, error) {
-	var last *source
-	return func() (io.Reader, error) {
-		if last == nil {
-			last = &source{r: r}
-			return last, nil
+// maxFile is the largest file that Flawtrail takes.
+const maxFile = 25 << 20
+
+// whole reads a file to its end, or says that it is too large. size is 0 when it isn't known.
+func whole(r io.Reader, size int64) ([]byte, error) {
+	var b bytes.Buffer
+	if size <= maxFile {
+		b.Grow(int(max(size, 0)) + bytes.MinRead)
+		n, err := io.Copy(&b, io.LimitReader(r, maxFile+1))
+		if err != nil {
+			return nil, fmt.Errorf("flawtrail: can't read what to send: %w", err)
 		}
-		s, ok := r.(io.Seeker)
-		if !ok {
-			return nil, errOnlyOnce
-		}
-		last.stop()
-		if _, err := s.Seek(0, io.SeekStart); err != nil {
-			return nil, &readError{err}
-		}
-		last = &source{r: r}
-		return last, nil
+		size = n
 	}
-}
-
-// source is a reader without its Close, because the caller opened it and closes it. What goes
-// wrong with it isn't the network's fault, and says so.
-type source struct {
-	r    io.Reader
-	mu   sync.Mutex
-	over bool
-}
-
-var errOver = errors.New("flawtrail: it is being sent again")
-
-// stop waits for a Read that is under way. There is none after it.
-func (s *source) stop() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.over = true
-}
-
-func (s *source) Read(p []byte) (int, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.over {
-		return 0, errOver
+	if size > maxFile {
+		return nil, errors.New("flawtrail: the file is larger than 25 MB, which is the most that Flawtrail takes")
 	}
-	n, err := s.r.Read(p)
-	if err != nil && err != io.EOF {
-		err = &readError{err}
-	}
-	return n, err
+	return b.Bytes(), nil
 }
-
-type readError struct{ err error }
-
-func (e *readError) Error() string { return "flawtrail: reading what to send: " + e.err.Error() }
-func (e *readError) Unwrap() error { return e.err }

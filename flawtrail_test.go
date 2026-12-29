@@ -512,9 +512,13 @@ func TestThemes(t *testing.T) {
 	}
 }
 
-func TestImportScanIsAStream(t *testing.T) {
+type endless struct{}
+
+func (endless) Read(p []byte) (int, error) { return len(p), nil }
+
+func TestImportScan(t *testing.T) {
 	s, c := setUp(t)
-	content := "{\"a\": \"b\\n\"}\r\n\t\x01 ÆØÅ 🙂 \xff" + strings.Repeat("0123456789", 20_000)
+	content := "{\"a\": \"b\\n\"}\r\n\t\x01 ÆØÅ 🙂 \xff" + strings.Repeat("0123456789", 200_000)
 	done, err := c.ImportScan(t.Context(), fake.Engagement, Scan{FileName: "scan.jsonl", Content: iotest.OneByteReader(strings.NewReader(content)), Tool: Nuclei, IncludeInformational: true})
 	if err != nil || done.Created != 2 {
 		t.Fatal(done, err)
@@ -529,7 +533,10 @@ func TestImportScanIsAStream(t *testing.T) {
 	if _, err := c.ImportScan(t.Context(), fake.Engagement, Scan{FileName: "x"}); err == nil {
 		t.Error("a scan without content went out")
 	}
-	// Refused before it was read: the second time it comes from the beginning, if it can.
+	if _, err := c.ImportScan(t.Context(), fake.Engagement, Scan{FileName: "x", Content: io.LimitReader(endless{}, maxFile+1)}); err == nil || !strings.Contains(err.Error(), "larger than 25 MB") {
+		t.Error(err)
+	}
+	// Refused before it was read: all of it goes again, also what can only be read once.
 	var once sync.Once
 	s.Change(func() {
 		s.Before = func(w http.ResponseWriter, _ *http.Request) (refused bool) {
@@ -537,7 +544,7 @@ func TestImportScanIsAStream(t *testing.T) {
 			return refused
 		}
 	})
-	if _, err := c.ImportScan(t.Context(), fake.Engagement, Scan{FileName: "x", Content: strings.NewReader("abc")}); err != nil {
+	if _, err := c.ImportScan(t.Context(), fake.Engagement, Scan{FileName: "x", Content: iotest.OneByteReader(strings.NewReader("abc"))}); err != nil {
 		t.Error(err)
 	}
 	calls := s.Calls("POST", "/api/v1/engagements")

@@ -340,7 +340,7 @@ There are more examples in the
 [documentation](https://pkg.go.dev/github.com/flawtrail/flawtrail-go).
 
 - It has everything under `/api/v1`, with types. The activity log is an iterator that fetches the
-  next page when you get there, and files are sent as streams.
+  next page when you get there.
 - An error is a `*flawtrail.Error`, with the status and what the server said, or a
   `*flawtrail.Unreachable` when no answer came.
 - It tries again only when that can't do anything twice, and waits as long as the server asks.

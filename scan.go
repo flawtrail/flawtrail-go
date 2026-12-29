@@ -1,7 +1,7 @@
 package flawtrail
 
 import (
-	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -28,7 +28,7 @@ var ScanTools = []ScanTool{Burp, Nessus, Nuclei, ZAP, SARIF}
 type Scan struct {
 	// FileName is what the file is called, such as scan.jsonl.
 	FileName string `json:"fileName"`
-	// Content is the export as UTF-8 text, at most 25 MB. It is sent as it is read.
+	// Content is the export as UTF-8 text, at most 25 MB.
 	Content io.Reader `json:"content"`
 	// Tool is which scanner made it. Empty: found out from the content.
 	Tool ScanTool `json:"tool,omitempty"`
@@ -54,67 +54,26 @@ func (c *Client) ImportScan(ctx context.Context, engagementID string, s Scan) (*
 	if s.Content == nil {
 		return nil, fmt.Errorf("flawtrail: the scan %q has no content", s.FileName)
 	}
-	content := again(s.Content)
-	stream := func() (io.Reader, error) {
-		from, err := content()
-		if err != nil {
-			return nil, err
-		}
-		about, err := json.Marshal(struct {
-			FileName             string   `json:"fileName"`
-			Tool                 ScanTool `json:"tool,omitempty"`
-			IncludeInformational bool     `json:"includeInformational,omitempty"`
-		}{s.FileName, s.Tool, s.IncludeInformational})
-		if err != nil {
-			return nil, err
-		}
-		r, w := io.Pipe()
-		go func() {
-			_, _ = w.Write(append(about[:len(about)-1], `,"content":"`...))
-			err := writeJSONText(w, from)
-			if err == nil {
-				_, err = w.Write([]byte(`"}`))
-			}
-			_ = w.CloseWithError(err)
-		}()
-		return r, nil
+	content, err := whole(s.Content, 0)
+	if err != nil {
+		return nil, err
+	}
+	var body bytes.Buffer
+	e := json.NewEncoder(&body)
+	// Scans are full of < and >. As \u003c they are six times as long.
+	e.SetEscapeHTML(false)
+	if err := e.Encode(struct {
+		FileName             string   `json:"fileName"`
+		Content              string   `json:"content"`
+		Tool                 ScanTool `json:"tool,omitempty"`
+		IncludeInformational bool     `json:"includeInformational,omitempty"`
+	}{s.FileName, string(content), s.Tool, s.IncludeInformational}); err != nil {
+		return nil, fmt.Errorf("flawtrail: %w", err)
 	}
 	var out Imported
-	_, err := c.do(ctx, call{method: http.MethodPost, path: at("/api/v1/engagements/%s/imports", engagementID), stream: stream, contentType: "application/json"}, &out)
+	_, err = c.do(ctx, call{method: http.MethodPost, path: at("/api/v1/engagements/%s/imports", engagementID), raw: body.Bytes()}, &out)
 	if err != nil {
 		return nil, err
 	}
 	return &out, nil
-}
-
-// writeJSONText writes a text as the inside of a JSON string, piece by piece.
-func writeJSONText(w io.Writer, from io.Reader) error {
-	in, out := bufio.NewReaderSize(from, 64<<10), bufio.NewWriterSize(w, 64<<10)
-	for {
-		r, size, err := in.ReadRune()
-		if err == io.EOF {
-			return out.Flush()
-		}
-		if err != nil {
-			return err
-		}
-		switch {
-		case r == '"' || r == '\\':
-			_ = out.WriteByte('\\')
-			_ = out.WriteByte(byte(r))
-		case r == '\n':
-			_, _ = out.WriteString(`\n`)
-		case r == '\r':
-			_, _ = out.WriteString(`\r`)
-		case r == '\t':
-			_, _ = out.WriteString(`\t`)
-		case r < 0x20:
-			_, _ = fmt.Fprintf(out, `\u%04x`, r)
-		case r == 0xfffd && size == 1:
-			_, _ = out.WriteString("\ufffd")
-		default:
-			// The writer keeps its first error, and Flush returns it.
-			_, _ = out.WriteRune(r)
-		}
-	}
 }
