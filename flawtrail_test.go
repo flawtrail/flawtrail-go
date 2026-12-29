@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 	"testing/iotest"
 	"time"
@@ -529,15 +530,11 @@ func TestImportScanIsAStream(t *testing.T) {
 		t.Error("a scan without content went out")
 	}
 	// Refused before it was read: the second time it comes from the beginning, if it can.
-	first := true
+	var once sync.Once
 	s.Change(func() {
-		s.Before = func(w http.ResponseWriter, _ *http.Request) bool {
-			if first {
-				first = false
-				fake.No(w, 429, "Too many")
-				return true
-			}
-			return false
+		s.Before = func(w http.ResponseWriter, _ *http.Request) (refused bool) {
+			once.Do(func() { fake.No(w, 429, "Too many"); refused = true })
+			return refused
 		}
 	})
 	if _, err := c.ImportScan(t.Context(), fake.Engagement, Scan{FileName: "x", Content: strings.NewReader("abc")}); err != nil {

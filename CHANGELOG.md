@@ -18,6 +18,13 @@ Report themes, for Flawtrail 0.1.0-beta.19 and a key with *Make and edit report 
 - The library knows what a section of a report is, whatever it is called: `Role` in `Section`,
   `SectionText` and `NewSection`.
 
+Fixed:
+
+- **A large scan could arrive with parts missing, and nothing said so.** It happened when the server
+  refused the first try before it had read all of it, as it does when a sign-in has expired: the
+  second try and the first read the same file at once. If you import large files, import them again.
+  What is there already isn't made twice.
+
 ## 0.2.0
 
 New commands, for a whole day of testing. `leads`, `changes`, `edit` and `evidence remove` need

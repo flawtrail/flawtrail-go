@@ -2,12 +2,14 @@ package flawtrail
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -234,30 +236,51 @@ func (c *Client) upload(ctx context.Context, pass *UploadPass, file io.Reader, s
 	return &out, nil
 }
 
-// again gives a reader from its beginning each time, if it can.
+// again gives a reader from its beginning each time, if it can. The one from before gives nothing
+// more: a server can answer before it has read everything, and then the try before still reads.
 func again(r io.Reader) func() (io.Reader, error) {
-	first := true
+	var last *source
 	return func() (io.Reader, error) {
-		if first {
-			first = false
-			return source{r}, nil
+		if last == nil {
+			last = &source{r: r}
+			return last, nil
 		}
 		s, ok := r.(io.Seeker)
 		if !ok {
 			return nil, errOnlyOnce
 		}
+		last.stop()
 		if _, err := s.Seek(0, io.SeekStart); err != nil {
 			return nil, &readError{err}
 		}
-		return source{r}, nil
+		last = &source{r: r}
+		return last, nil
 	}
 }
 
 // source is a reader without its Close, because the caller opened it and closes it. What goes
 // wrong with it isn't the network's fault, and says so.
-type source struct{ r io.Reader }
+type source struct {
+	r    io.Reader
+	mu   sync.Mutex
+	over bool
+}
 
-func (s source) Read(p []byte) (int, error) {
+var errOver = errors.New("flawtrail: it is being sent again")
+
+// stop waits for a Read that is under way. There is none after it.
+func (s *source) stop() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.over = true
+}
+
+func (s *source) Read(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.over {
+		return 0, errOver
+	}
 	n, err := s.r.Read(p)
 	if err != nil && err != io.EOF {
 		err = &readError{err}
