@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/flawtrail/flawtrail-go"
+	"github.com/flawtrail/flawtrail-go/internal/web"
 )
 
 func newKey() string { return "cli-" + rand.Text() }
@@ -221,7 +222,7 @@ Passwords and tokens are taken out, as flawtrail run does.`,
 		return a.print(done, func(w io.Writer) {
 			fmt.Fprintf(w, "It is in the log.\n")
 			if running {
-				fmt.Fprintf(w, "When it has ended: flawtrail log end %s\n", done.IDs[0])
+				fmt.Fprintf(w, "When it has ended: flawtrail log end %s\n", web.Plain(done.IDs[0]))
 			}
 		})
 	}

@@ -92,7 +92,7 @@ a text it comes from the input. Passwords and tokens are taken out, as flawtrail
 				return err
 			}
 			return a.print(added, func(w io.Writer) {
-				fmt.Fprintf(w, "It is in the list. When you know what came of it: flawtrail leads done %s \"…\"\n", added.ID)
+				fmt.Fprintf(w, "It is in the list. When you know what came of it: flawtrail leads done %s \"…\"\n", web.Plain(added.ID))
 			})
 		},
 	}

@@ -4,6 +4,10 @@ What changes for people who use the library or the command line. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can need something
 from you, and says so here.
 
+## Next
+
+- What a server answers can't steer the terminal in three more places.
+
 ## 0.3.0
 
 Report themes, for Flawtrail 0.1.0-beta.19 and a key with *Make and edit report themes*:

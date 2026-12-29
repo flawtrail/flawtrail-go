@@ -21,6 +21,7 @@ import (
 
 	"github.com/flawtrail/flawtrail-go"
 	"github.com/flawtrail/flawtrail-go/internal/lockfile"
+	"github.com/flawtrail/flawtrail-go/internal/web"
 	"github.com/flawtrail/flawtrail-go/signin"
 	"github.com/flawtrail/flawtrail-go/signin/keystore"
 )
@@ -323,7 +324,7 @@ without a network. That also happens automatically, after the next entry that go
 				}
 				fmt.Fprintf(w, "%s sent.\n", capital(count(done.Sent, "entry", "entries")))
 				for _, why := range done.Refused {
-					fmt.Fprintf(w, "Not sent: %s\n", why)
+					fmt.Fprintf(w, "Not sent: %s\n", web.Plain(why))
 				}
 			}); printErr != nil {
 				return printErr

@@ -17,7 +17,7 @@ flawtrail run -- nmap -sV app.example         # runs as always, and is in the ac
 flawtrail new finding.md                      # submits a finding
 ```
 
-You need Flawtrail 0.1.0-beta.12 or newer. The tool talks only to the Flawtrail you give it. There
+You need Flawtrail 0.1.0 or newer. The tool talks only to the Flawtrail you give it. There
 is no telemetry and no check for updates.
 
 - [Everything it can do](https://github.com/flawtrail/flawtrail-go#readme)

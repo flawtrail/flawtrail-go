@@ -33,8 +33,7 @@ flawtrail run -- nmap -sV app.example         # runs as always, and is in the ac
 flawtrail new finding.md                      # submits a finding
 ```
 
-You need Flawtrail 0.1.0-beta.12 or newer, and for `leads`, `changes`, `edit` and
-`evidence remove` 0.1.0-beta.15. An administrator first allows the tool for everybody, under
+You need Flawtrail 0.1.0 or newer. An administrator first allows the tool for everybody, under
 *Settings → Agents and API keys → Connected apps*.
 
 ## Install it
@@ -248,7 +247,7 @@ flawtrail theme push kelpie-pay       # sends it, as a draft
   `CHANGELOG.md` and what starts with a dot stay with you.
 
 You need the permission *Make and edit report themes*: tick it when you sign in, or give it to an API key.
-Only somebody who manages themes can. This needs Flawtrail 0.1.0-beta.19.
+Only somebody who manages themes can.
 
 `flawtrail theme init`, `dev`, `render` and `pack` start `flawtrail-theme`, a program of its own that lays out
 reports on your computer, also without a Flawtrail: you see the pages while you write. It takes Node.js:
