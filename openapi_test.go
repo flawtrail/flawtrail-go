@@ -31,7 +31,7 @@ var covered = map[string]struct {
 	"POST /api/v1/engagements/{id}/findings":       {call: "Submit", body: NewFinding{}, answer: Submitted{}},
 	"GET /api/v1/findings/{id}":                    {call: "Finding", answer: Finding{}},
 	"POST /api/v1/findings/{id}/evidence":          {call: "AddEvidence", body: EvidenceBatch{}, answer: AddedEvidence{}},
-	"POST /api/v1/uploads":                         {call: "UploadPass", answer: UploadPass{}},
+	"POST /api/v1/uploads":                         {call: "UploadPass", body: uploadFor{}, answer: UploadPass{}},
 	"POST /api/v1/engagements/{id}/notes":          {call: "AddNote", body: NewNote{}, answer: Note{}},
 	"GET /api/v1/engagements/{id}/log":             {call: "LogPage", query: LogQuery{From: time.Now(), To: time.Now(), Search: "x", After: "x", Limit: 1}.values(), answer: LogPage{}},
 	"POST /api/v1/engagements/{id}/log":            {call: "AddLog", body: newLogEntries{}, answer: Logged{}},
@@ -57,6 +57,15 @@ var covered = map[string]struct {
 	"PATCH /api/v1/sections/{id}":                  {call: "WriteSection", body: SectionText{}, answer: WrittenSection{}},
 	"PATCH /api/v1/inbox/{id}":                     {call: "UpdateReport", body: ReportUpdate{}, answer: UpdatedReport{}},
 	"POST /api/v1/requests/{id}/cancel":            {call: "CancelRequest", body: cancel{}, answer: CancelledRequest{}},
+	"GET /api/v1/themes":                           {call: "Themes", answer: []Theme{}},
+	"POST /api/v1/themes":                          {call: "CreateTheme", body: NewTheme{}, answer: SavedTheme{}},
+	"POST /api/v1/themes/check":                    {call: "CheckTheme", body: ThemeCheck{}, answer: CheckedTheme{}},
+	"GET /api/v1/themes/reference":                 {call: "ThemeReference", query: ThemeReferenceQuery{Topic: "x", Component: "x"}.values(), answer: ThemeReference{}},
+	"GET /api/v1/themes/{id}":                      {call: "Theme", query: ThemeQuery{Files: []string{"x"}}.values(), answer: ThemeFiles{}},
+	"PATCH /api/v1/themes/{id}":                    {call: "UpdateTheme", body: ThemeUpdate{}, answer: SavedTheme{}},
+	"GET /api/v1/themes/{id}/export":               {call: "ThemeExport", answer: json.RawMessage{}},
+	"GET /api/v1/themes/{id}/preview":              {call: "ThemePreview", query: ThemePreviewQuery{Findings: 5, From: 1, Page: 1}.values(), answer: []byte{}},
+	"GET /api/v1/themes/{id}/assets/{asset}":       {call: "ThemeAsset", answer: []byte{}},
 	"GET /api/v1/requests":                         {call: "Requests", query: stateQuery("x"), answer: []Request{}},
 }
 
@@ -72,6 +81,9 @@ var lists = map[string][]string{
 	"POST /api/v1/engagements type":               EngagementTypes,
 	"POST /api/v1/engagements scope kind":         ScopeKinds,
 	"PATCH /api/v1/sections/{id} mode":            {string(Replace), string(Append)},
+	"GET /api/v1/themes/reference topic":          texts(ThemeTopics),
+	"for":                                         {"evidence", "theme"},
+	"role":                                        SectionRoles,
 }
 
 func texts[T ~string](list []T) []string {

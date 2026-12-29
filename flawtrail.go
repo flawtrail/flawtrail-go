@@ -297,6 +297,10 @@ func (c *Client) once(ctx context.Context, r call, sent []byte, key string, out 
 	if out == nil {
 		return res.StatusCode, 0, nil
 	}
+	if file, ok := out.(*[]byte); ok {
+		*file = answer
+		return res.StatusCode, 0, nil
+	}
 	if err := json.Unmarshal(answer, out); err != nil {
 		return res.StatusCode, 0, fmt.Errorf("flawtrail: %s doesn't answer like a Flawtrail (%s %s): %w", c.origin, r.method, r.path, err)
 	}
@@ -382,8 +386,8 @@ type Me struct {
 		ID string `json:"id"`
 		// Scope is read or write.
 		Scope string `json:"scope"`
-		// May is what it can do besides reading: findings, report, log, imports and engagements.
-		// Nil from a Flawtrail up to 0.1.0-beta.14, which has only read and write.
+		// May is what it can do besides reading: findings, report, log, imports, engagements and
+		// themes. Nil from a Flawtrail up to 0.1.0-beta.14, which has only read and write.
 		May []string `json:"may"`
 		// EngagementIDs are the ones it was made for. Nil: all that its owner can write in.
 		EngagementIDs []string `json:"engagementIds"`

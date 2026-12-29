@@ -18,10 +18,16 @@ type ReportText struct {
 	Sections []Section `json:"sections"`
 }
 
+// SectionRoles are what a section can be, so that the report's theme finds it.
+var SectionRoles = []string{"executive-summary", "introduction", "scope", "method", "findings", "recommendations", "conclusion", "appendix", ""}
+
 // Section is a part of the report, such as the executive summary.
 type Section struct {
 	ID    string `json:"sectionId"`
 	Title string `json:"title"`
+	// Role is what the section is, whatever it is called: one of [SectionRoles], or empty. Empty too
+	// from a Flawtrail up to 0.1.0-beta.18.
+	Role string `json:"role"`
 	// Text is Markdown. A line such as {{keep 1: Component, findings-table}} stands for something
 	// that stays as it is: leave it where it belongs. Empty when it was too long, and Note says so.
 	Text string `json:"text"`
@@ -73,6 +79,8 @@ type SectionText struct {
 	Text string `json:"text"`
 	// Mode is Replace when it is empty.
 	Mode SectionMode `json:"mode,omitempty"`
+	// Role says what the section is, one of [SectionRoles]. Nil leaves it.
+	Role *string `json:"role,omitempty"`
 }
 
 // WrittenSection is a section after you wrote in it.
@@ -96,6 +104,8 @@ type NewSection struct {
 	Text string `json:"text"`
 	// After is the id of the section it comes after, or "start". Empty: it comes last.
 	After string `json:"after,omitempty"`
+	// Role says what the section is, one of [SectionRoles].
+	Role string `json:"role,omitempty"`
 }
 
 // AddSection adds a section to the report.

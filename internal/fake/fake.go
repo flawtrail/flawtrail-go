@@ -64,6 +64,7 @@ type Server struct {
 	reports     []map[string]any
 	// changes are what others did, for GET …/changes. The point to read on from is how many were read.
 	changes []map[string]any
+	themes  []*Theme
 	keys    map[string]string
 	renewed int
 	reused  int
@@ -356,6 +357,10 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request, body []byte) {
 		No(w, 404, "That engagement doesn't exist or was deleted.")
 		return
 	}
+	if parts[0] == "themes" {
+		s.themesAPI(w, r, parts[1:], in)
+		return
+	}
 	about := map[string]any{"id": Engagement, "code": Code, "title": "Payment API", "type": "api", "status": "active", "startDate": "2026-12-01T00:00:00.000Z", "endDate": "2026-12-18T00:00:00.000Z", "myRole": "agent", "systems": []any{map[string]any{"key": "PAY", "name": "Payment API"}}, "acceptsSubmissions": true}
 	route := r.Method + " " + parts[0]
 	if len(parts) > 2 {
@@ -366,7 +371,7 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request, body []byte) {
 	now := time.Now().UTC().Format(time.RFC3339)
 	switch route {
 	case "GET me":
-		me := map[string]any{"id": "cmagent1", "name": "Recon agent", "kind": "agent", "role": map[string]any{"key": "agent", "name": "AI agent"}, "permissions": []string{"agent.submit"}, "token": map[string]any{"id": "cmtoken1", "scope": scope, "may": []string{"findings", "log", "imports"}, "engagementIds": nil}, "connection": nil}
+		me := map[string]any{"id": "cmagent1", "name": "Recon agent", "kind": "agent", "role": map[string]any{"key": "agent", "name": "AI agent"}, "permissions": []string{"agent.submit"}, "token": map[string]any{"id": "cmtoken1", "scope": scope, "may": []string{"findings", "log", "imports", "themes"}, "engagementIds": nil}, "connection": nil}
 		if on != nil {
 			me["connection"] = map[string]any{"app": "Flawtrail command line", "person": map[string]any{"id": "cmperson1", "name": "Aisha Rahman"}, "everywhere": false, "direct": direct, "endsAt": "2027-06-24T10:00:00.000Z"}
 		}

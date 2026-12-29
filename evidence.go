@@ -180,6 +180,10 @@ type UploadPass struct {
 	WorksForMinutes int    `json:"worksForMinutes"`
 }
 
+type uploadFor struct {
+	For string `json:"for,omitempty"`
+}
+
 // UploadPass asks for a pass to send files with, for a program that can't do that itself.
 func (c *Client) UploadPass(ctx context.Context) (*UploadPass, error) {
 	return post[*UploadPass](ctx, c, "/api/v1/uploads", nil, true)
@@ -188,7 +192,7 @@ func (c *Client) UploadPass(ctx context.Context) (*UploadPass, error) {
 // Uploaded is a file that was sent. Nobody sees it before it is in the evidence of a finding.
 type Uploaded struct {
 	FileID string `json:"fileId"`
-	// Kind is Image or File.
+	// Kind is Image or File, or font for a theme.
 	Kind    EvidenceKind `json:"kind"`
 	Width   int          `json:"width"`
 	Height  int          `json:"height"`
@@ -202,6 +206,20 @@ func (c *Client) Upload(ctx context.Context, file io.Reader, size int64) (*Uploa
 	if err != nil {
 		return nil, err
 	}
+	return c.upload(ctx, pass, file, size)
+}
+
+// UploadForTheme sends a picture or a font (WOFF2, WOFF, TTF or OTF) for a report theme. Name the
+// answer's FileID in [ThemeUpload]. An SVG can only be a drawing.
+func (c *Client) UploadForTheme(ctx context.Context, file io.Reader, size int64) (*Uploaded, error) {
+	pass, err := post[*UploadPass](ctx, c, "/api/v1/uploads", uploadFor{For: "theme"}, true)
+	if err != nil {
+		return nil, err
+	}
+	return c.upload(ctx, pass, file, size)
+}
+
+func (c *Client) upload(ctx context.Context, pass *UploadPass, file io.Reader, size int64) (*Uploaded, error) {
 	// Only to the address the client was made for, whatever the answer says.
 	to, err := url.Parse(pass.Address)
 	key, ok := strings.CutPrefix(pass.Header, "Authorization: Bearer ")

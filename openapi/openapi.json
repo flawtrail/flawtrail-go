@@ -39,6 +39,7 @@
               "read": "Read the engagements the user gives it access to, with their findings and activity log.",
               "submit": "Submit findings, evidence, notes, log entries and scans. Findings go to triage. Can also create engagements, if the user can create them and gives access to all engagements.",
               "report": "Change findings that others wrote, until they go to review. The user turns this on when they connect the app.",
+              "themes": "Make and edit the organisation's report themes, as drafts that a person publishes. The user turns this on when they connect the app, if they can manage themes.",
               "direct": "Write as the user, if they allow it: findings become their own drafts, and evidence can be added to findings they can edit."
             }
           }
@@ -51,7 +52,7 @@
       "get": {
         "operationId": "me",
         "summary": "Check the API key",
-        "description": "Who the API key belongs to and what it can do. kind is agent for an agent's key and human for a person's own key. token.may lists what the key can do besides reading: findings, log, imports and engagements. scope is write if that list has anything in it, otherwise read. engagementIds lists the selected engagements, or null if the key isn't limited to some. connection is null for an API key. For an app connected by signing in, it has the user, whether the app writes as that user (direct) and when the connection expires (endsAt, or null).\n\nWorks with every API key.",
+        "description": "Who the API key belongs to and what it can do. kind is agent for an agent's key and human for a person's own key. token.may lists what the key can do besides reading: findings, report, log, imports, engagements and themes. scope is write if that list has anything in it, otherwise read. engagementIds lists the selected engagements, or null if the key isn't limited to some. connection is null for an API key. For an app connected by signing in, it has the user, whether the app writes as that user (direct) and when the connection expires (endsAt, or null).\n\nWorks with every API key.",
         "security": [
           {
             "token": []
@@ -107,7 +108,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -190,7 +191,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -353,7 +354,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -459,7 +460,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -544,7 +545,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -916,7 +917,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -1042,7 +1043,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -1171,7 +1172,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -1408,7 +1409,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -1423,7 +1424,7 @@
       "get": {
         "operationId": "read-report",
         "summary": "Read the report",
-        "description": "The sections of the report in order, each with its text as Markdown. The findings aren't in it. A line such as {{keep 1: Component, findings-table}} is a part that the report fills in itself, and keeps names them. guideOnly: the text only says what belongs there. canWrite is false, and why says the reason, when the report can't be changed any more. Send the revision of a section along with a change to it. changedBy: an agent changed it, and nobody has marked that as read.\n\nNeeds the permission Edit the report.",
+        "description": "The sections of the report in order, each with its text as Markdown. role says what a section is, whatever its title says: executive-summary, introduction, scope, method, findings, recommendations, conclusion or appendix, and \"\" when nobody has said it. The findings aren't in it. A line such as {{keep 1: Component, findings-table}} is a part that the report fills in itself, and keeps names them. guideOnly: the text only says what belongs there. canWrite is false, and why says the reason, when the report can't be changed any more. Send the revision of a section along with a change to it. changedBy: an agent changed it, and nobody has marked that as read.\n\nNeeds the permission Edit the report.",
         "security": [
           {
             "token": []
@@ -1468,6 +1469,7 @@
                     {
                       "sectionId": "cm…",
                       "title": "Executive summary",
+                      "role": "executive-summary",
                       "keeps": [
                         "Component, severity-summary"
                       ],
@@ -1493,7 +1495,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -1508,7 +1510,7 @@
       "patch": {
         "operationId": "write-section",
         "summary": "Write a section of the report",
-        "description": "Replaces the text of the section, or adds to the end of it. People who have the section open see it at once. Send the revision you read: when somebody changed the section since, it answers 409, writes nothing, and data.now has what it says now. The text from before is kept as a version, and whoever delivers the report is told which changes nobody has read. Refused when the engagement was delivered or closed, or AI is turned off for it. Up to 120 changes to reports an hour.\n\nNeeds the permission Edit the report.",
+        "description": "Replaces the text of the section, or adds to the end of it. With role you say what the section is, so that the report's theme finds it. Send text, role or both. People who have the section open see it at once. Send the revision you read: when somebody changed the section since, it answers 409, writes nothing, and data.now has what it says now. The text from before is kept as a version, and whoever delivers the report is told which changes nobody has read. Refused when the engagement was delivered or closed, or AI is turned off for it. Up to 120 changes to reports an hour.\n\nNeeds the permission Edit the report.",
         "security": [
           {
             "token": []
@@ -1546,7 +1548,22 @@
                   "text": {
                     "type": "string",
                     "maxLength": 65536,
-                    "description": "replace: all of the text. A line such as {{keep 1: Component, findings-table}} stands for something that stays as it is: leave it where it belongs. append: only what comes after what is there. Markdown: paragraphs, lists, `code`, **bold**, links and tables. No HTML and no pictures. The report prints the title above it, so start with the first sentence."
+                    "description": "replace: all of the text. A line such as {{keep 1: Component, findings-table}} stands for something that stays as it is: leave it where it belongs. append: only what comes after what is there. Left out: only the role changes. Markdown: paragraphs, lists, `code`, **bold**, links and tables. No HTML and no pictures. The report prints the title above it, so start with the first sentence."
+                  },
+                  "role": {
+                    "description": "What the section is, whatever it is called and in whichever language, so that the report's theme finds it. \"\" is none of these.",
+                    "type": "string",
+                    "enum": [
+                      "executive-summary",
+                      "introduction",
+                      "scope",
+                      "method",
+                      "findings",
+                      "recommendations",
+                      "conclusion",
+                      "appendix",
+                      ""
+                    ]
                   },
                   "mode": {
                     "default": "replace",
@@ -1559,8 +1576,7 @@
                   }
                 },
                 "required": [
-                  "revision",
-                  "text"
+                  "revision"
                 ]
               }
             }
@@ -1574,6 +1590,7 @@
                 "example": {
                   "sectionId": "cm…",
                   "title": "Executive summary",
+                  "role": "executive-summary",
                   "text": "The payment API was tested in December …\n\n{{keep 1: Component, severity-summary}}",
                   "keeps": [
                     "Component, severity-summary"
@@ -1599,7 +1616,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -1614,7 +1631,7 @@
       "post": {
         "operationId": "add-section",
         "summary": "Add a section to the report",
-        "description": "Adds a section with a title and text, after the one you name or at the end. A report has at most 60 sections. Only people can rename, move and delete sections.\n\nNeeds the permission Edit the report.",
+        "description": "Adds a section with a title, a text and a role, after the one you name or at the end. A report has at most 60 sections. Only people can rename, move and delete sections.\n\nNeeds the permission Edit the report.",
         "security": [
           {
             "token": []
@@ -1654,6 +1671,21 @@
                     "maxLength": 65536,
                     "description": "What it says. Markdown: paragraphs, lists, `code`, **bold**, links and tables. No HTML and no pictures. The report prints the title above it, so start with the first sentence."
                   },
+                  "role": {
+                    "description": "What the section is, whatever it is called and in whichever language, so that the report's theme finds it. \"\" is none of these.",
+                    "type": "string",
+                    "enum": [
+                      "executive-summary",
+                      "introduction",
+                      "scope",
+                      "method",
+                      "findings",
+                      "recommendations",
+                      "conclusion",
+                      "appendix",
+                      ""
+                    ]
+                  },
                   "after": {
                     "description": "The sectionId of the section it comes after, or \"start\". Left out: it comes last.",
                     "type": "string",
@@ -1677,6 +1709,7 @@
                 "example": {
                   "sectionId": "cm…",
                   "title": "What went well",
+                  "role": "",
                   "text": "The team answered within minutes.",
                   "keeps": [],
                   "revision": "w4Nf8aTz1RkYb6Gu",
@@ -1699,7 +1732,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -1857,7 +1890,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -1955,7 +1988,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -2060,7 +2093,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -2121,7 +2154,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -2231,7 +2264,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -2316,7 +2349,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -2331,7 +2364,7 @@
       "post": {
         "operationId": "upload-file",
         "summary": "Upload a file",
-        "description": "Returns an upload command that is valid for ten minutes. Running it uploads the file and returns a fileId to use as evidence for a finding or report. PNG, JPEG, GIF, WebP or PDF up to 25 MB, and text files such as .txt, .html, .py, .sh, .har and .log and network captures (.pcap, .pcapng) up to 10 MB. The URL ends with a slash followed by the file name, which curl adds automatically. A picture or PDF can be sent without a name.\n\nNeeds the permission Submit findings.",
+        "description": "Returns an upload command that is valid for ten minutes. Running it uploads the file and returns a fileId to use as evidence for a finding or report. With for: theme, which needs the permission Make and edit report themes instead, it takes a picture (SVG, PNG, JPEG, WebP or GIF, up to 15 MB) or a font (WOFF2, WOFF, TTF or OTF, up to 6 MB) for a report theme. As evidence: PNG, JPEG, GIF, WebP or PDF up to 25 MB, and text files such as .txt, .html, .py, .sh, .har and .log and network captures (.pcap, .pcapng) up to 10 MB. The URL ends with a slash followed by the file name, which curl adds automatically. A picture or PDF can be sent without a name.\n\nNeeds the permission Submit findings.",
         "security": [
           {
             "token": []
@@ -2343,6 +2376,27 @@
           }
         ],
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "for": {
+                    "default": "evidence",
+                    "description": "evidence: for a finding or a report to the inbox. theme: a picture or font for a report theme.",
+                    "type": "string",
+                    "enum": [
+                      "evidence",
+                      "theme"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Success",
@@ -2371,7 +2425,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -2459,7 +2513,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -2541,7 +2595,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -2622,7 +2676,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -2719,7 +2773,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -2861,7 +2915,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -3042,7 +3096,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -3164,7 +3218,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -3275,7 +3329,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -3610,7 +3664,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -3690,7 +3744,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -3903,7 +3957,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -3971,7 +4025,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -4049,7 +4103,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -4128,7 +4182,7 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
@@ -4209,7 +4263,954 @@
             "description": "It doesn't exist, or the API key has no access to that engagement."
           },
           "409": {
-            "description": "The engagement, finding or request can no longer be changed, or somebody changed it since you read it."
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
+          },
+          "423": {
+            "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
+          },
+          "429": {
+            "description": "Too many requests. The limit is 600 per minute from one IP address. Retry-After says how many seconds to wait."
+          }
+        }
+      }
+    },
+    "/api/v1/themes": {
+      "get": {
+        "operationId": "list-themes",
+        "summary": "List report themes",
+        "description": "All your organisation's report themes except archived ones, whatever engagements the key is limited to. published is the version reports use, or null if nobody has published the theme. unpublished is true if the draft differs from it. changedByAgent says which agent, app or API key last changed the draft, until a person publishes or undoes it.\n\nNeeds the permission Make and edit report themes.",
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "signIn": [
+              "themes"
+            ]
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "example": [
+                  {
+                    "id": "cm…",
+                    "name": "Kelpie",
+                    "description": "Reports for Kelpie Pay",
+                    "isDefault": false,
+                    "archived": false,
+                    "published": {
+                      "version": 3,
+                      "date": "2026-12-04T10:02:00.000Z"
+                    },
+                    "unpublished": true,
+                    "changedByAgent": {
+                      "by": "Report designer",
+                      "via": "",
+                      "at": "2026-12-29T09:00:00.000Z"
+                    },
+                    "updatedAt": "2026-12-29T09:00:00.000Z",
+                    "url": "https://pentest.example.com/settings/themes/cm…"
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid. statusMessage says why."
+          },
+          "401": {
+            "description": "The API key is missing, unknown, revoked, expired or for another URL. WWW-Authenticate says where an app signs in."
+          },
+          "403": {
+            "description": "The API key or its owner doesn't have permission. statusMessage says which."
+          },
+          "404": {
+            "description": "It doesn't exist, or the API key has no access to that engagement."
+          },
+          "409": {
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
+          },
+          "423": {
+            "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
+          },
+          "429": {
+            "description": "Too many requests. The limit is 600 per minute from one IP address. Retry-After says how many seconds to wait."
+          }
+        }
+      },
+      "post": {
+        "operationId": "create-theme",
+        "summary": "Create a report theme",
+        "description": "Creates a theme as a draft. It can't be used for a report until a person publishes it. Start from the standard look, from another theme (from), from a theme exported as one file (file), or send all its files. A new theme gets your organisation's name and logo, unless its files have their own. Returns 409 with the existing id if a theme has the same name. Limit: 20 per hour.\n\nNeeds the permission Make and edit report themes.",
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "signIn": [
+              "themes"
+            ]
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "description": "What people call it.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "description": {
+                    "description": "What it is for, in a sentence.",
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "from": {
+                    "description": "The id of a theme to start from. Left out: the standard look.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "file": {
+                    "description": "A theme as one file, as it is exported or shared, to start from.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16777216
+                  },
+                  "files": {
+                    "description": "The files to write, by their path: theme.json, settings.json, styles.css, templates/NAME.vue, components/NAME.vue and components/NAME.json. Each with all of its text; null deletes it. A file under assets/ is base64. Files you leave out stay as they are.",
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 16777216
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "values": {
+                    "description": "Single values of theme.json by their name, such as {\"colors.primary\": \"#1f5a6e\", \"settings.accent\": \"#d9952f\", \"cover.image\": {\"assetId\": \"cover\"}}. null puts one back to the standard.",
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "^[a-z]\\w*(?:\\.[A-Za-z]\\w*)*$"
+                    },
+                    "additionalProperties": {}
+                  },
+                  "assets": {
+                    "description": "Pictures and fonts that you sent before. Use each in a value in the same call, or it isn't kept.",
+                    "maxItems": 40,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+                          "description": "What the theme calls it: its assetId in a value."
+                        },
+                        "fileId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "The fileId you got when you sent the file."
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "fileId"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "example": {
+                  "themeId": "cm…",
+                  "name": "Kelpie",
+                  "revision": "Zk3vN0qXb1_wT8aE",
+                  "changed": [
+                    "templates/cover.vue",
+                    "theme.json"
+                  ],
+                  "works": true,
+                  "issues": [],
+                  "notes": [],
+                  "assets": [
+                    {
+                      "id": "cm…",
+                      "file": "assets/cm….woff2",
+                      "name": "body-400.woff2",
+                      "type": "font/woff2"
+                    }
+                  ],
+                  "url": "https://pentest.example.com/settings/themes/cm…",
+                  "message": "Made as a draft. Nobody can choose it for a report until a person publishes it at https://pentest.example.com/settings/themes/cm…. It works."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid. statusMessage says why."
+          },
+          "401": {
+            "description": "The API key is missing, unknown, revoked, expired or for another URL. WWW-Authenticate says where an app signs in."
+          },
+          "403": {
+            "description": "The API key or its owner doesn't have permission. statusMessage says which."
+          },
+          "404": {
+            "description": "It doesn't exist, or the API key has no access to that engagement."
+          },
+          "409": {
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
+          },
+          "423": {
+            "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
+          },
+          "429": {
+            "description": "Too many requests. The limit is 600 per minute from one IP address. Retry-After says how many seconds to wait."
+          }
+        }
+      }
+    },
+    "/api/v1/themes/check": {
+      "post": {
+        "operationId": "check-theme",
+        "summary": "Check a report theme",
+        "description": "Checks a theme's draft, changes to it or a whole theme, without saving anything. issues are the problems that keep it from working, with the file, line and column. notes are the parts that have no effect, such as a value with a misspelled name.\n\nNeeds the permission Make and edit report themes.",
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "signIn": [
+              "themes"
+            ]
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "themeId": {
+                    "description": "The theme the changes are for. Left out: the files are a whole theme.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "files": {
+                    "description": "The files to write, by their path: theme.json, settings.json, styles.css, templates/NAME.vue, components/NAME.vue and components/NAME.json. Each with all of its text; null deletes it. A file under assets/ is base64. Files you leave out stay as they are.",
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 16777216
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "values": {
+                    "description": "Single values of theme.json by their name, such as {\"colors.primary\": \"#1f5a6e\", \"settings.accent\": \"#d9952f\", \"cover.image\": {\"assetId\": \"cover\"}}. null puts one back to the standard.",
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "^[a-z]\\w*(?:\\.[A-Za-z]\\w*)*$"
+                    },
+                    "additionalProperties": {}
+                  },
+                  "assets": {
+                    "description": "Pictures and fonts that you sent before. Use each in a value in the same call, or it isn't kept.",
+                    "maxItems": 40,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+                          "description": "What the theme calls it: its assetId in a value."
+                        },
+                        "fileId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "The fileId you got when you sent the file."
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "fileId"
+                      ]
+                    }
+                  },
+                  "replace": {
+                    "default": false,
+                    "description": "The files are the whole theme: what isn't among them goes. Only pictures and fonts that theme.json still names stay without being sent again, and the company's name and logo when it doesn't mention them.",
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "example": {
+                  "works": false,
+                  "issues": [
+                    {
+                      "file": "templates/cover.vue",
+                      "line": 12,
+                      "column": 8,
+                      "message": "There is no setting called accnt."
+                    }
+                  ],
+                  "notes": [],
+                  "message": "It doesn't work yet: one thing is wrong, see issues. Nobody can publish it before that is fixed."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid. statusMessage says why."
+          },
+          "401": {
+            "description": "The API key is missing, unknown, revoked, expired or for another URL. WWW-Authenticate says where an app signs in."
+          },
+          "403": {
+            "description": "The API key or its owner doesn't have permission. statusMessage says which."
+          },
+          "404": {
+            "description": "It doesn't exist, or the API key has no access to that engagement."
+          },
+          "409": {
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
+          },
+          "423": {
+            "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
+          },
+          "429": {
+            "description": "Too many requests. The limit is 600 per minute from one IP address. Retry-After says how many seconds to wait."
+          }
+        }
+      }
+    },
+    "/api/v1/themes/reference": {
+      "get": {
+        "operationId": "theme-reference",
+        "summary": "Read how themes are written",
+        "description": "The reference for the files of a theme, one topic or one built-in component at a time, as text: values, settings, templates, tags, helpers, components and CSS. It describes the version of Flawtrail that answers.\n\nNeeds the permission Make and edit report themes.",
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "signIn": [
+              "themes"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "topic",
+            "in": "query",
+            "description": "files: What is in the folder of a theme. values: Colours, fonts, sizes and choices in theme.json. settings: What people can change in the designer, in settings.json. templates: Which templates there are, and the tags only they have. language: How templates are written, and what isn't allowed. data: What templates and components can read. components: The built-in components and their properties. css: What styles.css can do, and the variables in it. words: The words t() has in every language. word: What is different in a Word file",
+            "schema": {
+              "default": "files",
+              "type": "string",
+              "enum": [
+                "files",
+                "values",
+                "settings",
+                "templates",
+                "language",
+                "data",
+                "components",
+                "css",
+                "words",
+                "word"
+              ]
+            },
+            "required": false
+          },
+          {
+            "name": "component",
+            "in": "query",
+            "description": "Instead of a topic: a built-in component, such as severity-summary. What can be set about it, and what a theme's own version of it can read.",
+            "schema": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "example": {
+                  "topic": "files",
+                  "text": "…"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid. statusMessage says why."
+          },
+          "401": {
+            "description": "The API key is missing, unknown, revoked, expired or for another URL. WWW-Authenticate says where an app signs in."
+          },
+          "403": {
+            "description": "The API key or its owner doesn't have permission. statusMessage says which."
+          },
+          "404": {
+            "description": "It doesn't exist, or the API key has no access to that engagement."
+          },
+          "409": {
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
+          },
+          "423": {
+            "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
+          },
+          "429": {
+            "description": "Too many requests. The limit is 600 per minute from one IP address. Retry-After says how many seconds to wait."
+          }
+        }
+      }
+    },
+    "/api/v1/themes/{id}": {
+      "get": {
+        "operationId": "get-theme",
+        "summary": "Read a report theme",
+        "description": "The theme's draft as the files of a theme folder. files has the text of theme.json (its values, only those that differ from the standard), settings.json, styles.css, templates and components. assets lists its pictures and fonts with size and SHA-256. Send revision when you change the theme.\n\nNeeds the permission Make and edit report themes.",
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "signIn": [
+              "themes"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The theme's id, from the list of themes.",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "files",
+            "in": "query",
+            "description": "Only these files, with commas between them. Left out: all.",
+            "schema": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "cm…",
+                  "name": "Kelpie",
+                  "description": "Reports for Kelpie Pay",
+                  "isDefault": false,
+                  "archived": false,
+                  "published": {
+                    "version": 3,
+                    "date": "2026-12-04T10:02:00.000Z"
+                  },
+                  "unpublished": true,
+                  "changedByAgent": {
+                    "by": "Report designer",
+                    "via": "",
+                    "at": "2026-12-29T09:00:00.000Z"
+                  },
+                  "updatedAt": "2026-12-29T09:00:00.000Z",
+                  "url": "https://pentest.example.com/settings/themes/cm…",
+                  "revision": "Zk3vN0qXb1_wT8aE",
+                  "works": true,
+                  "issues": [],
+                  "files": {
+                    "theme.json": "{ … }",
+                    "templates/cover.vue": "<report-page kind=\"cover\">…</report-page>"
+                  },
+                  "assets": [
+                    {
+                      "id": "cm…",
+                      "file": "assets/cm….woff2",
+                      "name": "body-400.woff2",
+                      "type": "font/woff2",
+                      "size": 48256,
+                      "sha256": "9f86d081…",
+                      "license": "OFL-1.1"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid. statusMessage says why."
+          },
+          "401": {
+            "description": "The API key is missing, unknown, revoked, expired or for another URL. WWW-Authenticate says where an app signs in."
+          },
+          "403": {
+            "description": "The API key or its owner doesn't have permission. statusMessage says which."
+          },
+          "404": {
+            "description": "It doesn't exist, or the API key has no access to that engagement."
+          },
+          "409": {
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
+          },
+          "423": {
+            "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
+          },
+          "429": {
+            "description": "Too many requests. The limit is 600 per minute from one IP address. Retry-After says how many seconds to wait."
+          }
+        }
+      },
+      "patch": {
+        "operationId": "update-theme",
+        "summary": "Change a report theme",
+        "description": "Changes the draft. Reports change only when a person publishes it. Send only the files and values that should be different, or all files with replace. Files are text, and files in assets/ are base64. A template with an error is saved, and issues says where the error is. A file that can't be read isn't saved: the request returns 400, and data.issues lists the problems. The previous draft is kept, and people see what changed and can undo it. If somebody changed the draft since you read it, returns 409: data.now has the new revision, the changed files if known, and the text of the files you tried to change.\n\nNeeds the permission Make and edit report themes.",
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "signIn": [
+              "themes"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The theme's id, from the list of themes.",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "description": "The revision you got with the theme."
+                  },
+                  "name": {
+                    "description": "What people call it.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "description": {
+                    "description": "What it is for, in a sentence.",
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "files": {
+                    "description": "The files to write, by their path: theme.json, settings.json, styles.css, templates/NAME.vue, components/NAME.vue and components/NAME.json. Each with all of its text; null deletes it. A file under assets/ is base64. Files you leave out stay as they are.",
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 16777216
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "values": {
+                    "description": "Single values of theme.json by their name, such as {\"colors.primary\": \"#1f5a6e\", \"settings.accent\": \"#d9952f\", \"cover.image\": {\"assetId\": \"cover\"}}. null puts one back to the standard.",
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "^[a-z]\\w*(?:\\.[A-Za-z]\\w*)*$"
+                    },
+                    "additionalProperties": {}
+                  },
+                  "assets": {
+                    "description": "Pictures and fonts that you sent before. Use each in a value in the same call, or it isn't kept.",
+                    "maxItems": 40,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+                          "description": "What the theme calls it: its assetId in a value."
+                        },
+                        "fileId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "The fileId you got when you sent the file."
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "fileId"
+                      ]
+                    }
+                  },
+                  "replace": {
+                    "default": false,
+                    "description": "The files are the whole theme: what isn't among them goes. Only pictures and fonts that theme.json still names stay without being sent again, and the company's name and logo when it doesn't mention them.",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "revision"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "example": {
+                  "themeId": "cm…",
+                  "name": "Kelpie",
+                  "revision": "Zk3vN0qXb1_wT8aE",
+                  "changed": [
+                    "templates/cover.vue",
+                    "theme.json"
+                  ],
+                  "works": true,
+                  "issues": [],
+                  "notes": [],
+                  "assets": [
+                    {
+                      "id": "cm…",
+                      "file": "assets/cm….woff2",
+                      "name": "body-400.woff2",
+                      "type": "font/woff2"
+                    }
+                  ],
+                  "url": "https://pentest.example.com/settings/themes/cm…",
+                  "message": "Saved as a draft: reports don't change until a person publishes it at https://pentest.example.com/settings/themes/cm…. The draft from before is kept, so they can undo this. It works."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid. statusMessage says why."
+          },
+          "401": {
+            "description": "The API key is missing, unknown, revoked, expired or for another URL. WWW-Authenticate says where an app signs in."
+          },
+          "403": {
+            "description": "The API key or its owner doesn't have permission. statusMessage says which."
+          },
+          "404": {
+            "description": "It doesn't exist, or the API key has no access to that engagement."
+          },
+          "409": {
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
+          },
+          "423": {
+            "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
+          },
+          "429": {
+            "description": "Too many requests. The limit is 600 per minute from one IP address. Retry-After says how many seconds to wait."
+          }
+        }
+      }
+    },
+    "/api/v1/themes/{id}/export": {
+      "get": {
+        "operationId": "export-theme",
+        "summary": "Export a report theme",
+        "description": "The theme's draft as one file with its pictures and fonts, to import in another installation or send as file when you create a theme. It contains your organisation's logo and name.\n\nNeeds the permission Make and edit report themes.",
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "signIn": [
+              "themes"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The theme's id, from the list of themes.",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "example": {
+                  "format": "flawtrail-theme",
+                  "formatVersion": 1,
+                  "name": "Kelpie",
+                  "description": "",
+                  "exportedAt": "2026-12-29T09:00:00.000Z",
+                  "tokens": {},
+                  "components": [],
+                  "assets": []
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid. statusMessage says why."
+          },
+          "401": {
+            "description": "The API key is missing, unknown, revoked, expired or for another URL. WWW-Authenticate says where an app signs in."
+          },
+          "403": {
+            "description": "The API key or its owner doesn't have permission. statusMessage says which."
+          },
+          "404": {
+            "description": "It doesn't exist, or the API key has no access to that engagement."
+          },
+          "409": {
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
+          },
+          "423": {
+            "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
+          },
+          "429": {
+            "description": "Too many requests. The limit is 600 per minute from one IP address. Retry-After says how many seconds to wait."
+          }
+        }
+      }
+    },
+    "/api/v1/themes/{id}/preview": {
+      "get": {
+        "operationId": "preview-theme",
+        "summary": "See the pages of a theme",
+        "description": "A picture (PNG) of the pages that the draft makes of a made-up report, 12 beside each other, or one page larger. The header `X-Pages` says which they are: `1-12/31`. It can take half a minute. 503 means that it isn't done yet: ask for the same again.\n\nNeeds the permission Make and edit report themes.",
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "signIn": [
+              "themes"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The theme's id, from the list of themes.",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "findings",
+            "in": "query",
+            "description": "How many findings the made-up report has: 5 or 50. Look at both before you say that a theme is done.",
+            "schema": {
+              "default": 5,
+              "type": "number"
+            },
+            "required": false
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "The first page to show. An answer has 12 of them.",
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5000
+            },
+            "required": false
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Only this page, larger.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5000
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "image/png": {}
+            }
+          },
+          "400": {
+            "description": "The request is invalid. statusMessage says why."
+          },
+          "401": {
+            "description": "The API key is missing, unknown, revoked, expired or for another URL. WWW-Authenticate says where an app signs in."
+          },
+          "403": {
+            "description": "The API key or its owner doesn't have permission. statusMessage says which."
+          },
+          "404": {
+            "description": "It doesn't exist, or the API key has no access to that engagement."
+          },
+          "409": {
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
+          },
+          "423": {
+            "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."
+          },
+          "429": {
+            "description": "Too many requests. The limit is 600 per minute from one IP address. Retry-After says how many seconds to wait."
+          }
+        }
+      }
+    },
+    "/api/v1/themes/{id}/assets/{asset}": {
+      "get": {
+        "operationId": "get-theme-asset",
+        "summary": "Download a theme's picture or font",
+        "description": "Returns the file itself, not JSON.\n\nNeeds the permission Make and edit report themes.",
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "signIn": [
+              "themes"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The theme's id, from the list of themes.",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "asset",
+            "in": "path",
+            "description": "The id of the picture or font, from the theme's assets.",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "400": {
+            "description": "The request is invalid. statusMessage says why."
+          },
+          "401": {
+            "description": "The API key is missing, unknown, revoked, expired or for another URL. WWW-Authenticate says where an app signs in."
+          },
+          "403": {
+            "description": "The API key or its owner doesn't have permission. statusMessage says which."
+          },
+          "404": {
+            "description": "It doesn't exist, or the API key has no access to that engagement."
+          },
+          "409": {
+            "description": "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it."
           },
           "423": {
             "description": "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it."

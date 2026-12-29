@@ -215,7 +215,7 @@ func may(me *flawtrail.Me) string {
 }
 
 // rights are the names that Flawtrail has for what a key may do.
-var rights = map[string]string{"findings": "Submit findings", "report": "Edit the report", "log": "Write to the activity log", "imports": "Import scans", "engagements": "Create engagements"}
+var rights = map[string]string{"findings": "Submit findings", "report": "Edit the report", "log": "Write to the activity log", "imports": "Import scans", "engagements": "Create engagements", "themes": "Make and edit report themes"}
 
 // permissions are those of a key, for one that says. A Flawtrail up to 0.1.0-beta.14 doesn't.
 func permissions(me *flawtrail.Me) string {

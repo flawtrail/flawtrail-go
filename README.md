@@ -98,6 +98,7 @@ For completion with the Tab key, add the line for your shell to its settings:
 | `flawtrail log link <entry> <finding>` | Says which finding came of it |
 | `flawtrail log at <time>` | Was that us? |
 | `flawtrail sync` | Sends the entries that had to wait |
+| `flawtrail theme` | Report themes as files: `list`, `pull`, `push` and `check`. [More about it](#report-themes) |
 | `flawtrail completion <shell>` | Prints the completions for your shell |
 
 Each has examples in its help: `flawtrail run --help`. These work with all of them:
@@ -225,6 +226,34 @@ flawtrail leads done cmy5clg0u00am08ulyr5fbf9k "It checks the owner: 403 for 20 
 `flawtrail scope` compares what is written and looks no name up. It stops nothing either:
 `flawtrail run` doesn't look at the scope. An address on neither list is one to ask about.
 
+## Report themes
+
+A theme decides what reports look like. Here it is a folder of files, which you change with your own
+editor and keep in Git, and which a build can check and send.
+
+```sh
+flawtrail theme list
+flawtrail theme pull "Kelpie Pay"     # into the folder kelpie-pay
+flawtrail theme check kelpie-pay      # what is wrong, by file, line and column
+flawtrail theme push kelpie-pay       # sends it, as a draft
+```
+
+- **A person publishes it.** What you push is a draft, and no report changes before somebody publishes it
+  in Flawtrail. They see who changed it and what is different on the pages, and can undo it.
+- **Nobody's work is lost.** When somebody changed the theme since you pulled it, nothing is sent, and `pull`
+  doesn't write over what you changed. `--force` does both.
+- **A folder that was never pulled makes a new theme**, with the name in `theme.json`. `--new` does that with
+  any folder, and `--theme "Kelpie Pay"` says which one to change.
+- **Only the files of a theme are sent.** With anything else in the folder `push` stops. `README.md`,
+  `CHANGELOG.md` and what starts with a dot stay with you.
+
+You need the permission *Make and edit report themes*: tick it when you sign in, or give it to an API key.
+Only somebody who manages themes can. This needs Flawtrail 0.1.0-beta.19.
+
+`flawtrail theme init`, `dev`, `render` and `pack` start `flawtrail-theme`, a program of its own that lays out
+reports on your computer, also without a Flawtrail: you see the pages while you write.
+[How to get it](https://github.com/flawtrail/flawtrail/blob/main/docs/THEME-KIT.md)
+
 ## What is stored where
 
 | What | Where |
@@ -235,6 +264,7 @@ flawtrail leads done cmy5clg0u00am08ulyr5fbf9k "It checks the owner: 403 for 20 
 | Entries for the activity log that wait | The folder `kept` in the data folder, encrypted with a key in the password store |
 | How far you read with `flawtrail changes` | `seen.json` in the data folder. There is nothing secret in it |
 | Which engagement a folder belongs to | `.flawtrail` in that folder. There is nothing secret in it |
+| Which report theme a folder has, and what it said when you pulled it | `.flawtrail-theme` in that folder. There is nothing secret in it |
 
 | | Settings folder | Data folder |
 |---|---|---|
@@ -272,7 +302,7 @@ API keys*, and put the agent on the team of the engagement.
 | 4 | You may not do that |
 | 5 | It doesn't exist, or is out of your reach |
 | 6 | The server can't be reached |
-| 7 | Not now: too many calls, or the engagement takes nothing any more |
+| 7 | Not now: too many calls, the engagement takes nothing any more, or somebody changed the theme |
 | 10 | `log at`: maybe. `scope`: an address is on neither list |
 | 11 | `log at`: nothing in the log then. `scope`: an address is out of scope |
 | 130 | You stopped it with Ctrl C |

@@ -105,8 +105,10 @@ func (a *app) filesHelp() string {
       %s
   which engagement a folder belongs to: nothing secret
       .flawtrail in that folder
+  which report theme a folder has: nothing secret
+      .flawtrail-theme in that folder
 
-Set FLAWTRAIL_HOME to have all but the last in a folder of your choice.
+Set FLAWTRAIL_HOME to have all but the last two in a folder of your choice.
 flawtrail logout forgets the keys, and ends them at the server too.`,
 		filepath.Join(p.state, "keys-….json"), p.settings(), p.patterns(), p.kept(), p.seen())
 }

@@ -47,7 +47,8 @@ const exitCodes = `What the tool ends with, for scripts:
   4    you may not do that
   5    it doesn't exist, or is out of your reach
   6    the server can't be reached
-  7    not now: too many calls, or the engagement takes nothing any more
+  7    not now: too many calls, the engagement takes nothing any more, or somebody changed
+       the theme
   10   log at: maybe, something started before and has no end in the log
        scope: an address is on neither list
   11   log at: nothing in the log then
@@ -240,7 +241,8 @@ It talks only to the Flawtrail that you sign in to.`,
   flawtrail use PT-26-014
   flawtrail scope https://app.example
   flawtrail run -- nmap -sV app.example
-  flawtrail new finding.md`,
+  flawtrail new finding.md
+  flawtrail theme pull "Kelpie Pay"`,
 		Version:       version(),
 		SilenceErrors: true,
 		SilenceUsage:  true,
@@ -251,7 +253,7 @@ It talks only to the Flawtrail that you sign in to.`,
 	flags.BoolVar(&a.json, "json", false, "print JSON, for scripts")
 	flags.StringVar(&a.server, "server", "", "which of your servers, by its name")
 	flags.StringVarP(&a.engagement, "engagement", "e", "", "the engagement, by its code or id")
-	root.AddGroup(&cobra.Group{ID: "account", Title: "Signing in:"}, &cobra.Group{ID: "work", Title: "Your engagement:"}, &cobra.Group{ID: "findings", Title: "Findings:"}, &cobra.Group{ID: "log", Title: "The activity log:"})
+	root.AddGroup(&cobra.Group{ID: "account", Title: "Signing in:"}, &cobra.Group{ID: "work", Title: "Your engagement:"}, &cobra.Group{ID: "findings", Title: "Findings:"}, &cobra.Group{ID: "log", Title: "The activity log:"}, &cobra.Group{ID: "themes", Title: "What reports look like:"})
 	add := func(group string, commands ...*cobra.Command) {
 		for _, c := range commands {
 			c.GroupID = group
@@ -262,6 +264,7 @@ It talks only to the Flawtrail that you sign in to.`,
 	add("work", a.engagementsCommand(), a.useCommand(), a.scopeCommand(), a.changesCommand(), a.leadsCommand(), a.noteCommand(), a.importCommand())
 	add("findings", a.findingsCommand(), a.findingCommand(), a.newCommand(), a.editCommand(), a.evidenceCommand(), a.commentCommand(), a.inboxCommand())
 	add("log", a.runCommand(), a.logCommand(), a.syncCommand())
+	add("themes", a.themeCommand())
 	root.AddCommand(
 		topic("exit-codes", "What the tool ends with, for scripts", exitCodes),
 		topic("environment", "Variables that the tool reads, such as in CI", environment),

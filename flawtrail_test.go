@@ -448,6 +448,69 @@ func TestUpload(t *testing.T) {
 	}
 }
 
+func TestThemes(t *testing.T) {
+	s, c := setUp(t)
+	ctx := t.Context()
+	made, err := c.CreateTheme(ctx, NewTheme{Files: map[string]*string{
+		"theme.json":        new(`{"name": "Kelpie Pay", "assets": [{"id": "body", "file": "assets/body.woff2"}]}`),
+		"styles.css":        new("p { color: red }"),
+		"assets/body.woff2": new("d09GMiBhIGZvbnQ="),
+	}})
+	if err != nil || made.Name != "Kelpie Pay" || !made.Works || made.URL == "" {
+		t.Fatal(made, err)
+	}
+	if _, err := c.CreateTheme(ctx, NewTheme{Files: map[string]*string{"theme.json": new(`{"name": "Kelpie Pay"}`)}}); SameName(err) != made.ThemeID {
+		t.Error(err)
+	}
+	if list, err := c.Themes(ctx); err != nil || len(list) != 1 || list[0].Published != nil {
+		t.Error(list, err)
+	}
+	read, err := c.Theme(ctx, made.ThemeID, ThemeQuery{Files: []string{"styles.css"}})
+	if err != nil || len(read.Files) != 1 || read.Name != "Kelpie Pay" || read.Revision != made.Revision || len(read.Assets) != 1 {
+		t.Fatal(read, err)
+	}
+	if font, err := c.ThemeAsset(ctx, made.ThemeID, read.Assets[0].ID); err != nil || string(font) != "wOF2 a font" {
+		t.Error(string(font), err)
+	}
+	if picture, err := c.ThemePreview(ctx, made.ThemeID, ThemePreviewQuery{Findings: 50, From: 13}); err != nil || !strings.HasPrefix(string(picture), "\x89PNG") {
+		t.Error(err)
+	}
+	if q := s.Calls("GET", "/api/v1/themes/"+made.ThemeID+"/preview")[0].Query; q != "findings=50&from=13" {
+		t.Error(q)
+	}
+	if raw, err := c.ThemeExport(ctx, made.ThemeID); err != nil || !strings.Contains(string(raw), "flawtrail-theme") {
+		t.Error(string(raw), err)
+	}
+	if r, err := c.ThemeReference(ctx, ThemeReferenceQuery{Topic: "files"}); err != nil || r.Topic != "files" || r.Text == "" {
+		t.Error(r, err)
+	}
+
+	wrong, err := c.UpdateTheme(ctx, made.ThemeID, ThemeUpdate{Revision: made.Revision, Files: map[string]*string{"styles.css": nil, "templates/cover.vue": new("<broken />")}})
+	if err != nil || wrong.Works || len(wrong.Issues) != 1 || wrong.Issues[0].String() != "templates/cover.vue:1:1: There is no component called broken." || len(wrong.Changed) != 2 {
+		t.Error(wrong, err)
+	}
+	_, err = c.UpdateTheme(ctx, made.ThemeID, ThemeUpdate{Revision: made.Revision, Files: map[string]*string{"styles.css": new("p { color: blue }")}})
+	if now, changed := ThemeNow(err); !changed || now.Revision != wrong.Revision || len(now.ChangedFiles) != 2 {
+		t.Error(now, err)
+	}
+	if checked, err := c.CheckTheme(ctx, ThemeCheck{ThemeID: made.ThemeID, Files: map[string]*string{"templates/cover.vue": nil}}); err != nil || !checked.Works {
+		t.Error(checked, err)
+	}
+	if _, err := c.CheckTheme(ctx, ThemeCheck{Files: map[string]*string{"theme.json": new("{")}}); len(ThemeIssues(err)) != 2 {
+		t.Error(err)
+	}
+	if _, changed := ThemeNow(errors.New("other")); changed || SameName(nil) != "" || ThemeIssues(nil) != nil {
+		t.Error("an error that isn't about it")
+	}
+
+	if _, err := c.UploadForTheme(ctx, strings.NewReader("wOF2"), 4); err != nil {
+		t.Error(err)
+	}
+	if body := string(s.Calls("POST", "/api/v1/uploads")[0].Body); body != `{"for":"theme"}` {
+		t.Error(body)
+	}
+}
+
 func TestImportScanIsAStream(t *testing.T) {
 	s, c := setUp(t)
 	content := "{\"a\": \"b\\n\"}\r\n\t\x01 ÆØÅ 🙂 \xff" + strings.Repeat("0123456789", 20_000)
